@@ -100,4 +100,26 @@ python scripts/diagnose_annotations.py
 
 Skript vyhľadá anotovanú hodnotu v pôvodnom texte a spočíta jej presné výskyty. Pri jedinom výskyte zobrazí jeho hranice a posun oboch indexov oproti anotácii. Napríklad `delta=(+2,+2)` znamená, že začiatok aj koniec nájdeného úseku ležia o dva znaky ďalej. Čísla riadkov a poradové čísla anotácií sa počítajú od 1, pozície znakov od 0.
 
-Pôvodná vzorka obsahuje všetkých 1 000 záznamov. O spôsobe spracovania 30 nezhôd sa rozhodne po kontrole jednotlivých prípadov.
+Všetkých 30 nezhôd sa sústredilo do štyroch záznamov (0,4 % pôvodnej vzorky). Ani v jednom prípade sa hodnota z poľa `value` nenachádzala v príslušnom texte ako presná postupnosť znakov. Samotný posun hraníc preto nestačí na opravu anotácií.
+
+| Riadok v pôvodnej vzorke | Kategórie a počet nezhôd | Spolu |
+|---:|---|---:|
+| 102 | USERNAME (2) | 2 |
+| 767 | DRIVERLICENSE (4), PASSPORT (4), PASS (4), CITY (1) | 13 |
+| 782 | PASSPORT (7), SEX (7) | 14 |
+| 969 | USERNAME (1) | 1 |
+
+## Vzorka na vyhodnotenie
+
+Do hodnotenia zaradíme iba záznamy, v ktorých všetky anotácie prešli kontrolou. Pri odstránení samotnej chybnej anotácie by sa správna detekcia v ponechanom texte mohla započítať ako falošne pozitívny výsledok. Preto vyradíme celý dotknutý záznam bez náhrady. Rovnaké pravidlo platí pre všetky porovnávané nástroje.
+
+Záznamy s prázdnym poľom `privacy_mask` ponecháme. Umožnia preskúmať aj prípady, keď nástroj označí entitu v texte bez referenčných anotácií.
+
+```bash
+python scripts/build_evaluation_sample.py
+python scripts/inspect_sample.py data/processed/sample_en_eval.jsonl
+```
+
+Skript vytvorí samostatný súbor `data/processed/sample_en_eval.jsonl`. Zachová pôvodné poradie aj obsah vybraných záznamov. Čísla riadkov v tabuľke sa vzťahujú na pôvodný súbor `sample_en.jsonl`. O vyradení rozhoduje kontrola anotácií v každom zázname.
+
+Pre uvedený kontrolný súčet vstupu očakávame **996 záznamov**, z toho 115 bez anotácií, a nulový počet nezhôd pri opakovanej kontrole. Skript vypíše aj počet vyhovujúcich anotácií vyradených spolu s dotknutými záznamami, výsledný počet anotácií a kontrolný súčet novej vzorky.
