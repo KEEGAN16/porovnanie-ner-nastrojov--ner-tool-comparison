@@ -1,0 +1,125 @@
+# Detekcia citlivých údajov v texte pomocou NER
+
+Praktická časť diplomovej práce porovnáva nástroje na rozpoznávanie pomenovaných entít (NER) pri anonymizácii anglických textov. Cieľom je vyhodnotiť presnosť (*precision*), úplnosť (*recall*) a F1 skóre celkovo aj podľa typu entity a preskúmať najčastejšie chyby detekcie.
+
+## Príprava vzorky
+
+Zdrojom textov a referenčných anotácií je dataset [AI4Privacy PII-Masking-300k](https://huggingface.co/datasets/ai4privacy/pii-masking-300k). Všetky nástroje dostanú rovnaké vstupné texty z poľa `source_text`. Pole `privacy_mask` slúži na vyhodnotenie ich výstupov.
+
+| Parameter | Hodnota |
+|---|---|
+| Zdrojový súbor | [1english_openpii_8k.jsonl](https://huggingface.co/datasets/ai4privacy/pii-masking-300k/blob/0f43c9c86f5843a70b635ecc6ed7aadce4b8fbb2/data/validation/1english_openpii_8k.jsonl) |
+| Revízia datasetu | `0f43c9c86f5843a70b635ecc6ed7aadce4b8fbb2` |
+| Jazyk a časť datasetu | angličtina, `validation` |
+| Počet dostupných záznamov | 7 946 |
+| Veľkosť vzorky | 1 000 záznamov |
+| Spôsob výberu | náhodný výber bez opakovania pomocou `random.sample` |
+| Seed | `42` |
+
+Skript zoradí vybrané indexy vzostupne, čím zachová pôvodné poradie záznamov. Každý riadok výstupného súboru obsahuje jeden záznam so všetkými pôvodnými poľami.
+
+### Spustenie
+
+Vzorka bola vytvorená v prostredí Windows s Pythonom 3.15. Príkazy spustite z koreňového adresára projektu v zvolenom prostredí Pythonu.
+
+```bash
+python -m pip install datasets
+python scripts/prepare_sample.py --size 1000 --seed 42
+```
+
+Pri prvom spustení sa zdrojový súbor stiahne z platformy Hugging Face. Vygenerovaná vzorka sa uloží do `data/processed/sample_en.jsonl`. Súbor zostáva uložený lokálne.
+
+Dve spustenia s rovnakými parametrami poskytli totožný kontrolný súčet SHA-256 výstupného súboru.
+
+```text
+4fe31ef51d802aef8204d9d693bf36225cb6b510deee7085c0e2b85f1c55589b
+```
+
+## Kontrola referenčných anotácií
+
+```bash
+python scripts/inspect_sample.py
+```
+
+Skript overí prítomnosť označenia kategórie, platnosť hraníc entity a presnú zhodu medzi `source_text[start:end]` a hodnotou `value` v poli `privacy_mask`. Index `start` označuje prvý znak entity a `end` prvý znak za ňou.
+
+| Výsledok kontroly pôvodnej vzorky | Počet |
+|---|---:|
+| Záznamy s aspoň jednou anotáciou | 885 |
+| Záznamy bez anotácií | 115 |
+| Všetky anotácie | 6 357 |
+| Anotácie, ktoré prešli kontrolou | 6 327 |
+| Nezhody medzi úsekom textu a hodnotou anotácie | 30 (0,47 %) |
+
+Kontrola meria zhodu anotovaných hodnôt s textom. Správnosť priradenej kategórie a úplnosť anotácií si vyžadujú samostatné posúdenie.
+
+<details>
+<summary>Rozdelenie 6 327 anotácií podľa 27 kategórií</summary>
+
+Tabuľka zahŕňa iba anotácie, ktoré prešli kontrolou. Ak sa rovnaká kategória vyskytne v jednom zázname viackrát, každý výskyt sa započíta samostatne a záznam sa pre danú kategóriu započíta raz.
+
+| Kategória | Počet výskytov | Počet záznamov |
+|---|---:|---:|
+| TIME | 496 | 325 |
+| IDCARD | 363 | 200 |
+| EMAIL | 332 | 192 |
+| LASTNAME1 | 320 | 203 |
+| USERNAME | 316 | 192 |
+| SOCIALNUMBER | 314 | 191 |
+| PASSPORT | 306 | 165 |
+| DRIVERLICENSE | 301 | 176 |
+| IP | 274 | 184 |
+| BOD | 270 | 174 |
+| TITLE | 267 | 157 |
+| TEL | 245 | 162 |
+| SEX | 237 | 136 |
+| DATE | 230 | 218 |
+| GIVENNAME1 | 230 | 154 |
+| CITY | 227 | 184 |
+| STATE | 224 | 180 |
+| BUILDING | 224 | 178 |
+| STREET | 221 | 178 |
+| POSTCODE | 217 | 170 |
+| PASS | 205 | 130 |
+| COUNTRY | 194 | 152 |
+| SECADDRESS | 106 | 97 |
+| LASTNAME2 | 94 | 80 |
+| GIVENNAME2 | 62 | 53 |
+| GEOCOORD | 30 | 28 |
+| LASTNAME3 | 22 | 20 |
+
+</details>
+
+### Analýza nezhôd
+
+Pri nájdení nezhôd skončí `inspect_sample.py` s návratovým kódom `1`. Podrobný výpis všetkých prípadov získate samostatným príkazom.
+
+```bash
+python scripts/diagnose_annotations.py
+```
+
+Skript vyhľadá anotovanú hodnotu v pôvodnom texte a spočíta jej presné výskyty. Pri jedinom výskyte zobrazí jeho hranice a posun oboch indexov oproti anotácii. Napríklad `delta=(+2,+2)` znamená, že začiatok aj koniec nájdeného úseku ležia o dva znaky ďalej. Čísla riadkov a poradové čísla anotácií sa počítajú od 1, pozície znakov od 0.
+
+Všetkých 30 nezhôd sa sústredilo do štyroch záznamov (0,4 % pôvodnej vzorky). Ani v jednom prípade sa hodnota z poľa `value` nenachádzala v príslušnom texte ako presná postupnosť znakov. Samotný posun hraníc preto nestačí na opravu anotácií.
+
+| Riadok v pôvodnej vzorke | Kategórie a počet nezhôd | Spolu |
+|---:|---|---:|
+| 102 | USERNAME (2) | 2 |
+| 767 | DRIVERLICENSE (4), PASSPORT (4), PASS (4), CITY (1) | 13 |
+| 782 | PASSPORT (7), SEX (7) | 14 |
+| 969 | USERNAME (1) | 1 |
+
+## Vzorka na vyhodnotenie
+
+Do hodnotenia zaradíme iba záznamy, v ktorých všetky anotácie prešli kontrolou. Pri odstránení samotnej chybnej anotácie by sa správna detekcia v ponechanom texte mohla započítať ako falošne pozitívny výsledok. Preto vyradíme celý dotknutý záznam bez náhrady. Rovnaké pravidlo platí pre všetky porovnávané nástroje.
+
+Záznamy s prázdnym poľom `privacy_mask` ponecháme. Umožnia preskúmať aj prípady, keď nástroj označí entitu v texte bez referenčných anotácií.
+
+```bash
+python scripts/build_evaluation_sample.py
+python scripts/inspect_sample.py data/processed/sample_en_eval.jsonl
+```
+
+Skript vytvorí samostatný súbor `data/processed/sample_en_eval.jsonl`. Zachová pôvodné poradie aj obsah vybraných záznamov. Čísla riadkov v tabuľke sa vzťahujú na pôvodný súbor `sample_en.jsonl`. O vyradení rozhoduje kontrola anotácií v každom zázname.
+
+Pre uvedený kontrolný súčet vstupu očakávame **996 záznamov**, z toho 115 bez anotácií, a nulový počet nezhôd pri opakovanej kontrole. Skript vypíše aj počet vyhovujúcich anotácií vyradených spolu s dotknutými záznamami, výsledný počet anotácií a kontrolný súčet novej vzorky.
