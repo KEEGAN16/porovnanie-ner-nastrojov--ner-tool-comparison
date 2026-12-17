@@ -111,9 +111,19 @@ Všetkých 30 nezhôd sa sústredilo do štyroch záznamov (0,4 % pôvodnej vzor
 
 ## Vzorka na vyhodnotenie
 
-Do hodnotenia zaradíme iba záznamy, v ktorých všetky anotácie prešli kontrolou. Pri odstránení samotnej chybnej anotácie by sa správna detekcia v ponechanom texte mohla započítať ako falošne pozitívny výsledok. Preto vyradíme celý dotknutý záznam bez náhrady. Rovnaké pravidlo platí pre všetky porovnávané nástroje.
+Do vzorky na vyhodnotenie sme zaradili iba záznamy, v ktorých všetky anotácie prešli kontrolou. Ak by sme z textu odstránili iba chybnú anotáciu, správnu detekciu príslušnej entity by sme mohli započítať ako falošne pozitívny výsledok. Preto sme všetky štyri dotknuté záznamy vyradili bez náhrady. Rovnakú vzorku použijeme pre všetky porovnávané nástroje.
 
-Záznamy s prázdnym poľom `privacy_mask` ponecháme. Umožnia preskúmať aj prípady, keď nástroj označí entitu v texte bez referenčných anotácií.
+Vo vzorke sme ponechali aj 115 záznamov s prázdnym poľom `privacy_mask`. Umožnia preskúmať prípady, keď nástroj označí entitu v texte bez referenčných anotácií.
+
+| Vzorka | Záznamy | Záznamy s anotáciami | Záznamy bez anotácií | Anotácie |
+|---|---:|---:|---:|---:|
+| Pôvodná | 1 000 | 885 | 115 | 6 357 |
+| Vyradené záznamy | 4 | 4 | 0 | 37 |
+| **Na vyhodnotenie** | **996** | **881** | **115** | **6 320** |
+
+Spolu s 30 nezhodami sme vyradili aj 7 anotácií, ktoré prešli kontrolou. Jedna pochádzala z riadka 102 a šesť z riadka 969. Rozdelenie kategórií v tabuľke vyššie opisuje pôvodnú vzorku pred vyradením záznamov.
+
+### Vytvorenie a kontrola výsledného súboru
 
 ```bash
 python scripts/build_evaluation_sample.py
@@ -122,4 +132,10 @@ python scripts/inspect_sample.py data/processed/sample_en_eval.jsonl
 
 Skript vytvorí samostatný súbor `data/processed/sample_en_eval.jsonl`. Zachová pôvodné poradie aj obsah vybraných záznamov. Čísla riadkov v tabuľke sa vzťahujú na pôvodný súbor `sample_en.jsonl`. O vyradení rozhoduje kontrola anotácií v každom zázname.
 
-Pre uvedený kontrolný súčet vstupu očakávame **996 záznamov**, z toho 115 bez anotácií, a nulový počet nezhôd pri opakovanej kontrole. Skript vypíše aj počet vyhovujúcich anotácií vyradených spolu s dotknutými záznamami, výsledný počet anotácií a kontrolný súčet novej vzorky.
+Kontrolný súčet SHA-256 súboru `sample_en_eval.jsonl` pri vytvorení vzorky na vyhodnotenie
+
+```text
+b1eedba0697b46538f634772c030b46ba76863cfff4e87914efdf8d264efed55
+```
+
+Pri opakovanej kontrole očakávame 996 záznamov, 6 320 anotácií a nulový počet nezhôd.
