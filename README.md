@@ -167,13 +167,19 @@ python scripts/prepare_reference.py
 
 Skript vytvorí súbor `data/processed/reference_en.jsonl`. Každý riadok obsahuje `record_id` a zoznam `entities`. Identifikátor zodpovedá číslu riadka v súbore `sample_en_eval.jsonl` od 1. Pri záznamoch bez anotácií je zoznam prázdny. Pri každej entite sa zachovajú hranice `start` a `end` aj pôvodná kategória `source_label`. Pole `label` obsahuje zjednotené označenie.
 
-| Pôvodná kategória | Zjednotené označenie | Očakávaný počet anotácií |
+| Pôvodná kategória | Zjednotené označenie | Počet anotácií |
 |---|---|---:|
 | GIVENNAME1, GIVENNAME2, LASTNAME1, LASTNAME2, LASTNAME3 | PERSON | 727 |
 | TEL | PHONE_NUMBER | 244 |
 | IP | IP_ADDRESS | 273 |
 | Ostatných 20 kategórií | pôvodné označenie | 5 076 |
 | **Spolu** | **23 kategórií** | **6 320** |
+
+Súbor obsahuje 996 záznamov vrátane 115 záznamov s prázdnym zoznamom entít. Po zjednotení označení má súbor `reference_en.jsonl` tento kontrolný súčet SHA-256.
+
+```text
+2afe3cb0311071d1fb3f288356840f903821b3f33fc207785d07dcbca1add337
+```
 
 ### Návrh pravidla na spájanie častí mena
 
@@ -187,3 +193,34 @@ Skript zobrazuje aj skúšobný výpočet v konzole. V súbore zostávajú všet
 | LASTNAME2 | LASTNAME3 |
 
 Pri viacerých nadväzujúcich dvojiciach skript spočíta celú postupnosť ako jeden návrh. Napríklad `GIVENNAME1 GIVENNAME2 LASTNAME1` tvorí jeden návrh z troch častí. Vplyv pravidla na počet entít možno posúdiť pred jeho použitím pri hodnotení.
+
+| Počet častí v postupnosti | Počet postupností | Pôvodné anotácie PERSON | Úbytok pri spojení všetkých návrhov |
+|---:|---:|---:|---:|
+| 1 | 546 | 546 | 0 |
+| 2 | 46 | 92 | 46 |
+| 3 | 17 | 51 | 34 |
+| 4 | 7 | 28 | 21 |
+| 5 | 2 | 10 | 8 |
+| **Spolu** | **618** | **727** | **109** |
+
+Pravidlo navrhlo 72 viacčlenných postupností so 181 anotáciami. Ak by sme prijali všetky návrhy, počet rozsahov `PERSON` by klesol zo 727 na 618 a celkový počet anotácií zo 6 320 na 6 211. Ide o skúšobný výpočet pred kontrolou kontextu.
+
+### Kontrola navrhnutých spojení
+
+```bash
+python scripts/review_names.py
+```
+
+Každý návrh posudzujeme podľa okolitého textu pred vyhodnotením výstupov nástrojov. Hranaté zátvorky `[[...]]` označujú celý navrhovaný rozsah. Spájame iba časti, ktoré spolu tvoria jedno pomenovanie tej istej osoby. Ak kontext podporuje len čiastočné spojenie, ponecháme celú postupnosť rozdelenú a označíme ju ako neistú.
+
+| Voľba | Význam |
+|---|---|
+| `m` | Spojiť všetky časti do jedného rozsahu. |
+| `k` | Zachovať samostatné rozsahy, napríklad v zozname viacerých osôb. |
+| `u` | Označiť neistý prípad a zachovať pôvodné rozsahy. |
+| `b` | Vrátiť sa k predchádzajúcemu návrhu. |
+| `q` | Prerušiť kontrolu a pokračovať pri ďalšom spustení. |
+
+Po každom rozhodnutí skript aktualizuje `config/name_review.json`. Súbor obsahuje kontrolné súčty vstupov, identifikátory návrhov s pozíciami a kódy rozhodnutí. Texty aj mená sa zobrazujú iba lokálne v konzole. Pri rovnakých vstupoch a uložených rozhodnutiach možno výsledok znovu vytvoriť.
+
+Po dokončení kontroly skript vytvorí `data/processed/reference_en_grouped.jsonl`. Každá entita má polia `start`, `end` a `label`. Pri schválenom spojení pokrýva výsledný rozsah úsek od začiatku prvej časti po koniec poslednej vrátane oddeľovačov medzi nimi. Súbor `reference_en.jsonl` slúži ako pôvodná verzia na porovnanie. Kontrola sa týka iba návrhov vytvorených uvedeným pravidlom.
