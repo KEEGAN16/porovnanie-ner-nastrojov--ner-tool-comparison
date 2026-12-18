@@ -53,43 +53,6 @@ Skript overí prítomnosť označenia kategórie, platnosť hraníc entity a pre
 
 Kontrola meria zhodu anotovaných hodnôt s textom. Správnosť priradenej kategórie a úplnosť anotácií si vyžadujú samostatné posúdenie.
 
-<details>
-<summary>Rozdelenie 6 327 anotácií podľa 27 kategórií</summary>
-
-Tabuľka zahŕňa iba anotácie, ktoré prešli kontrolou. Ak sa rovnaká kategória vyskytne v jednom zázname viackrát, každý výskyt sa započíta samostatne a záznam sa pre danú kategóriu započíta raz.
-
-| Kategória | Počet výskytov | Počet záznamov |
-|---|---:|---:|
-| TIME | 496 | 325 |
-| IDCARD | 363 | 200 |
-| EMAIL | 332 | 192 |
-| LASTNAME1 | 320 | 203 |
-| USERNAME | 316 | 192 |
-| SOCIALNUMBER | 314 | 191 |
-| PASSPORT | 306 | 165 |
-| DRIVERLICENSE | 301 | 176 |
-| IP | 274 | 184 |
-| BOD | 270 | 174 |
-| TITLE | 267 | 157 |
-| TEL | 245 | 162 |
-| SEX | 237 | 136 |
-| DATE | 230 | 218 |
-| GIVENNAME1 | 230 | 154 |
-| CITY | 227 | 184 |
-| STATE | 224 | 180 |
-| BUILDING | 224 | 178 |
-| STREET | 221 | 178 |
-| POSTCODE | 217 | 170 |
-| PASS | 205 | 130 |
-| COUNTRY | 194 | 152 |
-| SECADDRESS | 106 | 97 |
-| LASTNAME2 | 94 | 80 |
-| GIVENNAME2 | 62 | 53 |
-| GEOCOORD | 30 | 28 |
-| LASTNAME3 | 22 | 20 |
-
-</details>
-
 ### Analýza nezhôd
 
 Pri nájdení nezhôd skončí `inspect_sample.py` s návratovým kódom `1`. Podrobný výpis všetkých prípadov získate samostatným príkazom.
@@ -111,9 +74,19 @@ Všetkých 30 nezhôd sa sústredilo do štyroch záznamov (0,4 % pôvodnej vzor
 
 ## Vzorka na vyhodnotenie
 
-Do hodnotenia zaradíme iba záznamy, v ktorých všetky anotácie prešli kontrolou. Pri odstránení samotnej chybnej anotácie by sa správna detekcia v ponechanom texte mohla započítať ako falošne pozitívny výsledok. Preto vyradíme celý dotknutý záznam bez náhrady. Rovnaké pravidlo platí pre všetky porovnávané nástroje.
+Do vzorky na vyhodnotenie sme zaradili iba záznamy, v ktorých všetky anotácie prešli kontrolou. Ak by sme z textu odstránili iba chybnú anotáciu, správnu detekciu príslušnej entity by sme mohli započítať ako falošne pozitívny výsledok. Preto sme všetky štyri dotknuté záznamy vyradili bez náhrady. Rovnakú vzorku použijeme pre všetky porovnávané nástroje.
 
-Záznamy s prázdnym poľom `privacy_mask` ponecháme. Umožnia preskúmať aj prípady, keď nástroj označí entitu v texte bez referenčných anotácií.
+Vo vzorke sme ponechali aj 115 záznamov s prázdnym poľom `privacy_mask`. Umožnia preskúmať prípady, keď nástroj označí entitu v texte bez referenčných anotácií.
+
+| Vzorka | Záznamy | Záznamy s anotáciami | Záznamy bez anotácií | Anotácie |
+|---|---:|---:|---:|---:|
+| Pôvodná | 1 000 | 885 | 115 | 6 357 |
+| Vyradené záznamy | 4 | 4 | 0 | 37 |
+| **Na vyhodnotenie** | **996** | **881** | **115** | **6 320** |
+
+Spolu s 30 nezhodami sme vyradili aj 7 anotácií, ktoré prešli kontrolou. Jedna pochádzala z riadka 102 a šesť z riadka 969.
+
+### Vytvorenie a kontrola výsledného súboru
 
 ```bash
 python scripts/build_evaluation_sample.py
@@ -122,4 +95,162 @@ python scripts/inspect_sample.py data/processed/sample_en_eval.jsonl
 
 Skript vytvorí samostatný súbor `data/processed/sample_en_eval.jsonl`. Zachová pôvodné poradie aj obsah vybraných záznamov. Čísla riadkov v tabuľke sa vzťahujú na pôvodný súbor `sample_en.jsonl`. O vyradení rozhoduje kontrola anotácií v každom zázname.
 
-Pre uvedený kontrolný súčet vstupu očakávame **996 záznamov**, z toho 115 bez anotácií, a nulový počet nezhôd pri opakovanej kontrole. Skript vypíše aj počet vyhovujúcich anotácií vyradených spolu s dotknutými záznamami, výsledný počet anotácií a kontrolný súčet novej vzorky.
+Kontrolný súčet SHA-256 súboru `sample_en_eval.jsonl` pri vytvorení vzorky na vyhodnotenie
+
+```text
+b1eedba0697b46538f634772c030b46ba76863cfff4e87914efdf8d264efed55
+```
+
+## Kategórie a hranice entít
+
+```bash
+python scripts/profile_entities.py
+```
+
+Kontrolný súčet sa zhodoval s hodnotou pri vytvorení súboru. Všetkých 6 320 anotácií v 996 záznamoch prešlo kontrolou hraníc a zhody s textom. Vo vzorke sa vyskytlo 27 pôvodných kategórií.
+
+<details>
+<summary>Rozdelenie 6 320 anotácií podľa 27 kategórií</summary>
+
+Tabuľka opisuje vzorku na vyhodnotenie po vyradení štyroch záznamov. Ak sa rovnaká kategória vyskytne v jednom zázname viackrát, každý výskyt sa započíta samostatne a záznam sa pre danú kategóriu započíta raz.
+
+| Kategória | Počet výskytov | Počet záznamov |
+|---|---:|---:|
+| TIME | 496 | 325 |
+| IDCARD | 363 | 200 |
+| EMAIL | 332 | 192 |
+| LASTNAME1 | 320 | 203 |
+| USERNAME | 315 | 191 |
+| SOCIALNUMBER | 313 | 190 |
+| PASSPORT | 305 | 164 |
+| DRIVERLICENSE | 301 | 176 |
+| IP | 273 | 183 |
+| BOD | 270 | 174 |
+| TITLE | 267 | 157 |
+| TEL | 244 | 161 |
+| SEX | 237 | 136 |
+| DATE | 230 | 218 |
+| GIVENNAME1 | 229 | 153 |
+| CITY | 227 | 184 |
+| STATE | 224 | 180 |
+| BUILDING | 224 | 178 |
+| STREET | 221 | 178 |
+| POSTCODE | 217 | 170 |
+| PASS | 204 | 129 |
+| COUNTRY | 194 | 152 |
+| SECADDRESS | 106 | 97 |
+| LASTNAME2 | 94 | 80 |
+| GIVENNAME2 | 62 | 53 |
+| GEOCOORD | 30 | 28 |
+| LASTNAME3 | 22 | 20 |
+
+</details>
+
+### Časti osobných mien
+
+Päť kategórií mien a priezvisk obsahuje spolu 727 anotácií. Po zoradení všetkých anotácií v každom texte podľa pozície sme našli 277 susedných dvojíc, v ktorých obe anotácie označovali časti mena. Medzi ich hranicami sa môže nachádzať aj ďalší text. Tri po sebe idúce časti vytvárajú dve dvojice, takže počet dvojíc nevyjadruje počet osôb.
+
+| Obsah medzi anotáciami | Počet dvojíc |
+|---|---:|
+| Jedna medzera | 110 |
+| Spojovník, prípadne s okolitými medzerami | 11 |
+| Čiarka, prípadne s okolitými medzerami | 11 |
+| Iné biele znaky alebo viac medzier | 2 |
+| Ostatný text alebo interpunkcia | 143 |
+| **Spolu** | **277** |
+
+### Zjednotenie označení
+
+```bash
+python scripts/prepare_reference.py
+```
+
+Skript vytvorí súbor `data/processed/reference_en.jsonl`. Každý riadok obsahuje `record_id` a zoznam `entities`. Identifikátor zodpovedá číslu riadka v súbore `sample_en_eval.jsonl` od 1. Pri záznamoch bez anotácií je zoznam prázdny. Pri každej entite sa zachovajú hranice `start` a `end` aj pôvodná kategória `source_label`. Pole `label` obsahuje zjednotené označenie.
+
+| Pôvodná kategória | Zjednotené označenie | Počet anotácií |
+|---|---|---:|
+| GIVENNAME1, GIVENNAME2, LASTNAME1, LASTNAME2, LASTNAME3 | PERSON | 727 |
+| TEL | PHONE_NUMBER | 244 |
+| IP | IP_ADDRESS | 273 |
+| Ostatných 20 kategórií | pôvodné označenie | 5 076 |
+| **Spolu** | **23 kategórií** | **6 320** |
+
+Súbor obsahuje 996 záznamov vrátane 115 záznamov s prázdnym zoznamom entít. Po zjednotení označení má súbor `reference_en.jsonl` tento kontrolný súčet SHA-256.
+
+```text
+2afe3cb0311071d1fb3f288356840f903821b3f33fc207785d07dcbca1add337
+```
+
+### Návrh pravidla na spájanie častí mena
+
+Skript zobrazuje aj skúšobný výpočet v konzole. V súbore zostávajú všetky pôvodné rozsahy samostatné. Výpočet spája susedné časti oddelené presne jednou medzerou alebo jedným spojovníkom `-`, ak po sebe nasledujú v niektorom z týchto poradí.
+
+| Prvá časť | Prípustná nasledujúca časť |
+|---|---|
+| GIVENNAME1 | GIVENNAME2 alebo LASTNAME1 |
+| GIVENNAME2 | LASTNAME1 |
+| LASTNAME1 | LASTNAME2 |
+| LASTNAME2 | LASTNAME3 |
+
+Pri viacerých nadväzujúcich dvojiciach skript spočíta celú postupnosť ako jeden návrh. Napríklad `GIVENNAME1 GIVENNAME2 LASTNAME1` tvorí jeden návrh z troch častí. Vplyv pravidla na počet entít možno posúdiť pred jeho použitím pri hodnotení.
+
+| Počet častí v postupnosti | Počet postupností | Pôvodné anotácie PERSON | Úbytok pri spojení všetkých návrhov |
+|---:|---:|---:|---:|
+| 1 | 546 | 546 | 0 |
+| 2 | 46 | 92 | 46 |
+| 3 | 17 | 51 | 34 |
+| 4 | 7 | 28 | 21 |
+| 5 | 2 | 10 | 8 |
+| **Spolu** | **618** | **727** | **109** |
+
+Na manuálnu kontrolu sme vybrali 72 viacčlenných postupností so 181 anotáciami v 57 záznamoch.
+
+### Kontrola navrhnutých spojení
+
+```bash
+python scripts/review_names.py
+```
+
+Pri každom návrhu sme posúdili, či celý úsek medzi značkami `[[` a `]]` tvorí jedno súvislé pomenovanie jednej osoby. Kontext pomáha určiť, komu pomenovanie patrí. Počet osôb v celom zázname ani počet pôvodných značiek v úseku sám osebe neurčuje rozhodnutie.
+
+| Voľba | Kritérium | Výsledok |
+|---|---|---|
+| `m` | Všetky časti spolu tvoria jedno pomenovanie osoby. Môže ísť aj o dve krstné mená alebo zložené priezvisko. | Spojiť celý úsek vrátane vnútorných oddeľovačov. |
+| `k` | Kontext potvrdzuje, že jednotlivé časti sú samostatné pomenovania, napríklad mená dvoch rôznych osôb. | Zachovať samostatné rozsahy. |
+| `u` | Ani po prečítaní celého záznamu nie sú hranice jasné alebo by bolo vhodné spojiť iba časť návrhu. | Zaznamenať neistotu a zachovať pôvodné rozsahy. |
+
+Pri rozhodovaní pomáha označenie poľa, oslovenie, podpis alebo štruktúra zoznamu. Napríklad v texte `Patient: [[Anna Nováková]]` tvoria obe časti jedno meno, preto zvolíme `m`. V texte `[[Anna Nováková]] and Peter Smith` sa posudzuje iba vyznačené meno. Aj tu zvolíme `m`. Ak hlavička tabuľky označuje dva samostatné stĺpce pre mená dvoch osôb a vyznačený úsek obsahuje po jednom mene z každého stĺpca, zvolíme `k`.
+
+Voľba `f` zobrazí celý záznam, `b` vráti používateľa k predchádzajúcemu návrhu a `q` preruší kontrolu. Pri ďalšom spustení skript pokračuje od prvého nezodpovedaného návrhu.
+
+Po každom rozhodnutí skript aktualizuje `config/name_review.json`. Súbor obsahuje kontrolné súčty vstupov, identifikátory návrhov s pozíciami a kódy rozhodnutí. Texty aj mená sa zobrazujú iba lokálne v konzole. Pri rovnakých vstupoch a uložených rozhodnutiach možno výsledok znovu vytvoriť.
+
+Po dokončení kontroly skript vytvorí `data/processed/reference_en_grouped.jsonl`. Každá entita má polia `start`, `end` a `label`. Súbor `reference_en.jsonl` slúži ako pôvodná verzia na porovnanie. Kontrola sa týka iba návrhov vytvorených uvedeným pravidlom.
+
+### Výsledok manuálnej kontroly
+
+Pri prvom posúdení sme schválili 71 návrhov. Návrh č. 14 v zázname 199 na pozíciách `[350, 379)` sme označili ako neistý a opätovne sme ho posúdili pomocou príkazu `python scripts/review_names.py --recheck`. Všetky štyri časti patrili do jedného poľa s menom poistníka, preto sme ich spojili do jedného rozsahu `PERSON`.
+
+Po opätovnom posúdení sme schválili všetkých 72 návrhov. Zo 181 častí mien vzniklo 72 rozsahov. Spolu s 546 samostatnými časťami tak výsledná vzorka obsahuje 618 výskytov kategórie `PERSON`. Celkový počet anotácií klesol o 109.
+
+| Ukazovateľ | Pred spájaním | Po manuálnej kontrole |
+|---|---:|---:|
+| Záznamy | 996 | 996 |
+| Záznamy bez anotácií | 115 | 115 |
+| Kategórie | 23 | 23 |
+| Rozsahy PERSON | 727 | 618 |
+| Všetky rozsahy | 6 320 | 6 211 |
+
+### Reprodukcia výslednej referenčnej anotácie
+
+Po vytvorení súborov `sample_en_eval.jsonl` a `reference_en.jsonl` spustite z koreňového adresára projektu nasledujúci príkaz. Ak sú v `config/name_review.json` uložené všetky rozhodnutia, skript ich použije automaticky.
+
+```bash
+python scripts/review_names.py
+```
+
+Porovnajte hodnotu `Grouped SHA-256` s kontrolným súčtom výsledného súboru `data/processed/reference_en_grouped.jsonl` z experimentu.
+
+```text
+e7e9e4465ddf2706b8bbbe207f20f6ab67f3a168fb62d52dc994bce9064b4e9f
+```
