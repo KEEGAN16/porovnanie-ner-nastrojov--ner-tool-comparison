@@ -203,7 +203,7 @@ Pri viacerých nadväzujúcich dvojiciach skript spočíta celú postupnosť ako
 | 5 | 2 | 10 | 8 |
 | **Spolu** | **618** | **727** | **109** |
 
-Pravidlo navrhlo 72 viacčlenných postupností so 181 anotáciami. Ak by sme prijali všetky návrhy, počet rozsahov `PERSON` by klesol zo 727 na 618 a celkový počet anotácií zo 6 320 na 6 211. Ide o skúšobný výpočet pred kontrolou kontextu.
+Na manuálnu kontrolu sme vybrali 72 viacčlenných postupností so 181 anotáciami v 57 záznamoch.
 
 ### Kontrola navrhnutých spojení
 
@@ -211,7 +211,7 @@ Pravidlo navrhlo 72 viacčlenných postupností so 181 anotáciami. Ak by sme pr
 python scripts/review_names.py
 ```
 
-Pri kontrole všetkých 72 návrhov sme použili rovnaké kritérium. Pri každom návrhu rozhodujeme, či celý úsek medzi značkami `[[` a `]]` tvorí jedno súvislé pomenovanie jednej osoby. Kontext pomáha určiť, komu pomenovanie patrí. Počet osôb v celom zázname ani počet pôvodných značiek v úseku sám osebe neurčuje rozhodnutie.
+Pri každom návrhu sme posúdili, či celý úsek medzi značkami `[[` a `]]` tvorí jedno súvislé pomenovanie jednej osoby. Kontext pomáha určiť, komu pomenovanie patrí. Počet osôb v celom zázname ani počet pôvodných značiek v úseku sám osebe neurčuje rozhodnutie.
 
 | Voľba | Kritérium | Výsledok |
 |---|---|---|
@@ -227,28 +227,30 @@ Po každom rozhodnutí skript aktualizuje `config/name_review.json`. Súbor obsa
 
 Po dokončení kontroly skript vytvorí `data/processed/reference_en_grouped.jsonl`. Každá entita má polia `start`, `end` a `label`. Súbor `reference_en.jsonl` slúži ako pôvodná verzia na porovnanie. Kontrola sa týka iba návrhov vytvorených uvedeným pravidlom.
 
-### Výsledok kontroly pred opätovným posúdením
+### Výsledok manuálnej kontroly
 
-V 57 záznamoch sme posúdili 72 návrhov. V 71 prípadoch sme spojili spolu 177 častí do 71 rozsahov `PERSON`. Jeden návrh so štyrmi časťami sme označili ako neistý (`u`) a zachovali sme jeho pôvodné hranice. Žiadny návrh sme neoznačili voľbou `k`.
+Pri prvom posúdení sme schválili 71 návrhov. Návrh č. 14 v zázname 199 na pozíciách `[350, 379)` sme označili ako neistý a opätovne sme ho posúdili pomocou príkazu `python scripts/review_names.py --recheck`. Všetky štyri časti patrili do jedného poľa s menom poistníka, preto sme ich spojili do jedného rozsahu `PERSON`.
 
-| Ukazovateľ | Pred spájaním | Po kontrole |
+Po opätovnom posúdení sme schválili všetkých 72 návrhov. Zo 181 častí mien vzniklo 72 rozsahov. Spolu s 546 samostatnými časťami tak výsledná vzorka obsahuje 618 výskytov kategórie `PERSON`. Celkový počet anotácií klesol o 109.
+
+| Ukazovateľ | Pred spájaním | Po manuálnej kontrole |
 |---|---:|---:|
 | Záznamy | 996 | 996 |
-| Rozsahy PERSON | 727 | 621 |
-| Všetky rozsahy | 6 320 | 6 214 |
+| Záznamy bez anotácií | 115 | 115 |
+| Kategórie | 23 | 23 |
+| Rozsahy PERSON | 727 | 618 |
+| Všetky rozsahy | 6 320 | 6 211 |
 
-Na opätovné posúdenie zostal návrh č. 14 v zázname 199 na pozíciách `[350, 379)`. Kontrolný súčet SHA-256 súboru `reference_en_grouped.jsonl` pred opätovným posúdením je uvedený nižšie.
+### Reprodukcia výslednej referenčnej anotácie
 
-```text
-f5af712e802c7bf1eecbc1e9049537b238e5a291056eaacb487cddd38e5be38d
-```
-
-### Opätovná kontrola hraníc
-
-Po dokončení posúdenia všetkých návrhov možno opätovne prejsť prípady s rozhodnutím `k` alebo `u`.
+Po vytvorení súborov `sample_en_eval.jsonl` a `reference_en.jsonl` spustite z koreňového adresára projektu nasledujúci príkaz. Ak sú v `config/name_review.json` uložené všetky rozhodnutia, skript ich použije automaticky.
 
 ```bash
-python scripts/review_names.py --recheck
+python scripts/review_names.py
 ```
 
-Po prerušení voľbou `q` pokračujte rovnakým príkazom s parametrom `--recheck`. Priebežné rozhodnutia sa ukladajú do `data/processed/name_recheck.json`. Po dokončení kontroly skript aktualizuje `config/name_review.json`, znova vytvorí `reference_en_grouped.jsonl` a vypíše jeho nový kontrolný súčet. Na reprodukciu výsledku z uložených rozhodnutí stačí spustiť skript bez parametrov.
+Porovnajte hodnotu `Grouped SHA-256` s kontrolným súčtom výsledného súboru `data/processed/reference_en_grouped.jsonl` z experimentu.
+
+```text
+e7e9e4465ddf2706b8bbbe207f20f6ab67f3a168fb62d52dc994bce9064b4e9f
+```
