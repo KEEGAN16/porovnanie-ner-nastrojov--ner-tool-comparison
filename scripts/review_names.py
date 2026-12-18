@@ -1,5 +1,6 @@
 """Review proposed PERSON boundaries locally and export a second reference."""
 
+import argparse
 import hashlib
 import json
 from collections import Counter
@@ -15,6 +16,7 @@ REFERENCE = SAMPLE.with_name("reference_en.jsonl")
 REFERENCE_SHA256 = "2afe3cb0311071d1fb3f288356840f903821b3f33fc207785d07dcbca1add337"
 DECISIONS = Path(__file__).resolve().parents[1] / "config/name_review.json"
 GROUPED = SAMPLE.with_name("reference_en_grouped.jsonl")
+DRAFT = SAMPLE.with_name("name_recheck.json")
 
 
 def read_verified(path, expected):
@@ -55,10 +57,10 @@ def find_candidates(samples, references):
     return candidates
 
 
-def load_answers(candidates):
-    if not DECISIONS.exists():
+def load_answers(candidates, path):
+    if not path.exists():
         return {}
-    review = json.loads(DECISIONS.read_text(encoding="utf-8"))
+    review = json.loads(path.read_text(encoding="utf-8"))
     if (review["sample_sha256"] != EXPECTED_SHA256
             or review["reference_sha256"] != REFERENCE_SHA256
             or review["candidates"] != list(candidates)):
@@ -69,39 +71,56 @@ def load_answers(candidates):
     return answers
 
 
-def save_answers(candidates, answers):
+def save_answers(candidates, answers, path):
     review = {
         "sample_sha256": EXPECTED_SHA256,
         "reference_sha256": REFERENCE_SHA256,
         "candidates": list(candidates),
         "answers": answers,
     }
-    save_atomic(DECISIONS, (json.dumps(review, indent=2) + "\n").encode("utf-8"))
+    save_atomic(path, (json.dumps(review, indent=2) + "\n").encode("utf-8"))
 
 
-def review_candidates(candidates, answers):
-    keys = list(candidates)
+def review_candidates(candidates, answers, previous=None):
+    keys = [key for key in candidates if previous is None or previous[key] != "m"]
+    numbers = {key: i for i, key in enumerate(candidates, 1)}
     index = next((i for i, key in enumerate(keys) if key not in answers), len(keys))
     while index < len(keys):
         key = keys[index]
         _, _, text, parts = candidates[key]
         start, end = parts[0]["start"], parts[-1]["end"]
         context = text[max(0, start - 65):start] + "[[" + text[start:end] + "]]" + text[end:end + 65]
-        print(f"\n{index + 1}/{len(keys)} | record:start-end {key}")
+        print(f"\n{index + 1}/{len(keys)} | candidate #{numbers[key]} | record:start-end {key}")
         print(" + ".join(part["source_label"] for part in parts))
         print(" ".join(context.split()))
-        if key in answers:
-            print(f"Previous decision: {answers[key]}")
-        choice = input("m=merge, k=keep separate, u=uncertain, b=back, q=pause > ").strip().lower()
+        prior = answers.get(key) or (previous or {}).get(key)
+        if prior:
+            print(f"Previous decision: {prior}")
+        choice = input("m=merge, k=keep separate, u=uncertain, f=full text, b=back, q=pause > ").strip().lower()
+        if choice == "f":
+            print(text[:start] + "[[" + text[start:end] + "]]" + text[end:])
+            continue
         if choice == "q":
             return False
         if choice == "b":
             index = max(0, index - 1)
         elif choice in {"m", "k", "u"}:
             answers[key] = choice
-            save_answers(candidates, answers)
+            save_answers(candidates, answers, DECISIONS if previous is None else DRAFT)
             index += 1
     return True
+
+
+def recheck(candidates, previous):
+    if len(previous) != len(candidates):
+        raise SystemExit("Finish the initial review before using --recheck.")
+    answers = load_answers(candidates, DRAFT)
+    if any(previous[key] == "m" for key in answers):
+        raise SystemExit("The draft conflicts with the completed review. Check name_recheck.json.")
+    if not review_candidates(candidates, answers, previous):
+        print(f"Recheck paused. Decisions saved in draft: {len(answers)}. Resume with --recheck.")
+        return None
+    return {**previous, **answers}
 
 
 def export_reference(references, candidates, answers):
@@ -135,12 +154,22 @@ def export_reference(references, candidates, answers):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recheck", action="store_true",
+                        help="Revisit only separate and uncertain decisions")
+    args = parser.parse_args()
     samples = read_verified(SAMPLE, EXPECTED_SHA256)
     references = read_verified(REFERENCE, REFERENCE_SHA256)
     candidates = find_candidates(samples, references)
-    answers = load_answers(candidates)
+    answers = load_answers(candidates, DECISIONS)
     print(f"Candidates: {len(candidates)} | Reviewed: {len(answers)}")
-    if not review_candidates(candidates, answers):
+    if args.recheck:
+        answers = recheck(candidates, answers)
+        if answers is None:
+            return
+        save_answers(candidates, answers, DECISIONS)
+        DRAFT.unlink(missing_ok=True)
+    elif not review_candidates(candidates, answers):
         print(f"Paused. Reviewed: {len(answers)}/{len(candidates)}")
         return
     results = Counter(answers.values())

@@ -211,16 +211,44 @@ Pravidlo navrhlo 72 viacčlenných postupností so 181 anotáciami. Ak by sme pr
 python scripts/review_names.py
 ```
 
-Každý návrh posudzujeme podľa okolitého textu pred vyhodnotením výstupov nástrojov. Hranaté zátvorky `[[...]]` označujú celý navrhovaný rozsah. Spájame iba časti, ktoré spolu tvoria jedno pomenovanie tej istej osoby. Ak kontext podporuje len čiastočné spojenie, ponecháme celú postupnosť rozdelenú a označíme ju ako neistú.
+Pri kontrole všetkých 72 návrhov sme použili rovnaké kritérium. Pri každom návrhu rozhodujeme, či celý úsek medzi značkami `[[` a `]]` tvorí jedno súvislé pomenovanie jednej osoby. Kontext pomáha určiť, komu pomenovanie patrí. Počet osôb v celom zázname ani počet pôvodných značiek v úseku sám osebe neurčuje rozhodnutie.
 
-| Voľba | Význam |
-|---|---|
-| `m` | Spojiť všetky časti do jedného rozsahu. |
-| `k` | Zachovať samostatné rozsahy, napríklad v zozname viacerých osôb. |
-| `u` | Označiť neistý prípad a zachovať pôvodné rozsahy. |
-| `b` | Vrátiť sa k predchádzajúcemu návrhu. |
-| `q` | Prerušiť kontrolu a pokračovať pri ďalšom spustení. |
+| Voľba | Kritérium | Výsledok |
+|---|---|---|
+| `m` | Všetky časti spolu tvoria jedno pomenovanie osoby. Môže ísť aj o dve krstné mená alebo zložené priezvisko. | Spojiť celý úsek vrátane vnútorných oddeľovačov. |
+| `k` | Kontext potvrdzuje, že jednotlivé časti sú samostatné pomenovania, napríklad mená dvoch rôznych osôb. | Zachovať samostatné rozsahy. |
+| `u` | Ani po prečítaní celého záznamu nie sú hranice jasné alebo by bolo vhodné spojiť iba časť návrhu. | Zaznamenať neistotu a zachovať pôvodné rozsahy. |
+
+Pri rozhodovaní pomáha označenie poľa, oslovenie, podpis alebo štruktúra zoznamu. Napríklad v texte `Patient: [[Anna Nováková]]` tvoria obe časti jedno meno, preto zvolíme `m`. V texte `[[Anna Nováková]] and Peter Smith` sa posudzuje iba vyznačené meno. Aj tu zvolíme `m`. Ak hlavička tabuľky označuje dva samostatné stĺpce pre mená dvoch osôb a vyznačený úsek obsahuje po jednom mene z každého stĺpca, zvolíme `k`.
+
+Voľba `f` zobrazí celý záznam, `b` vráti používateľa k predchádzajúcemu návrhu a `q` preruší kontrolu. Pri ďalšom spustení skript pokračuje od prvého nezodpovedaného návrhu.
 
 Po každom rozhodnutí skript aktualizuje `config/name_review.json`. Súbor obsahuje kontrolné súčty vstupov, identifikátory návrhov s pozíciami a kódy rozhodnutí. Texty aj mená sa zobrazujú iba lokálne v konzole. Pri rovnakých vstupoch a uložených rozhodnutiach možno výsledok znovu vytvoriť.
 
-Po dokončení kontroly skript vytvorí `data/processed/reference_en_grouped.jsonl`. Každá entita má polia `start`, `end` a `label`. Pri schválenom spojení pokrýva výsledný rozsah úsek od začiatku prvej časti po koniec poslednej vrátane oddeľovačov medzi nimi. Súbor `reference_en.jsonl` slúži ako pôvodná verzia na porovnanie. Kontrola sa týka iba návrhov vytvorených uvedeným pravidlom.
+Po dokončení kontroly skript vytvorí `data/processed/reference_en_grouped.jsonl`. Každá entita má polia `start`, `end` a `label`. Súbor `reference_en.jsonl` slúži ako pôvodná verzia na porovnanie. Kontrola sa týka iba návrhov vytvorených uvedeným pravidlom.
+
+### Výsledok kontroly pred opätovným posúdením
+
+V 57 záznamoch sme posúdili 72 návrhov. V 71 prípadoch sme spojili spolu 177 častí do 71 rozsahov `PERSON`. Jeden návrh so štyrmi časťami sme označili ako neistý (`u`) a zachovali sme jeho pôvodné hranice. Žiadny návrh sme neoznačili voľbou `k`.
+
+| Ukazovateľ | Pred spájaním | Po kontrole |
+|---|---:|---:|
+| Záznamy | 996 | 996 |
+| Rozsahy PERSON | 727 | 621 |
+| Všetky rozsahy | 6 320 | 6 214 |
+
+Na opätovné posúdenie zostal návrh č. 14 v zázname 199 na pozíciách `[350, 379)`. Kontrolný súčet SHA-256 súboru `reference_en_grouped.jsonl` pred opätovným posúdením je uvedený nižšie.
+
+```text
+f5af712e802c7bf1eecbc1e9049537b238e5a291056eaacb487cddd38e5be38d
+```
+
+### Opätovná kontrola hraníc
+
+Po dokončení posúdenia všetkých návrhov možno opätovne prejsť prípady s rozhodnutím `k` alebo `u`.
+
+```bash
+python scripts/review_names.py --recheck
+```
+
+Po prerušení voľbou `q` pokračujte rovnakým príkazom s parametrom `--recheck`. Priebežné rozhodnutia sa ukladajú do `data/processed/name_recheck.json`. Po dokončení kontroly skript aktualizuje `config/name_review.json`, znova vytvorí `reference_en_grouped.jsonl` a vypíše jeho nový kontrolný súčet. Na reprodukciu výsledku z uložených rozhodnutí stačí spustiť skript bez parametrov.
