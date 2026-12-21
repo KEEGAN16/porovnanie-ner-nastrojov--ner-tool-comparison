@@ -407,3 +407,33 @@ Skript používa tie isté dva súbory a rovnaké pravidlá presnej zhody ako `e
 5. Bez prekryvu.
 
 Skript zároveň pre každý referenčný výskyt mena alebo telefónneho čísla zisťuje, či zjednotenie všetkých predikovaných rozsahov pokrýva všetky znaky (`Full`), časť znakov (`Partial`) alebo žiadny znak (`None`). Započítava aj medzery a interpunkciu vnútri referenčného rozsahu. Tento výpočet opisuje potenciálne pokrytie pri maskovaní všetkých predikovaných úsekov bez ohľadu na kategóriu. Skutočný anonymizovaný text sa v tomto kroku nevytvára.
+
+### Výsledky analýzy chýb
+
+Nasledujúca tabuľka rozdeľuje chyby pri presnej zhode podľa vzťahu medzi hranicami úsekov a kategóriami. Každý stĺpec má vlastný súčet. Jeden nesprávne ohraničený úsek môže viesť k jednej nespárovanej anotácii aj k jednej nespárovanej predikcii.
+
+| Vzťah k úsekom na druhej strane porovnania | PERSON FN | PERSON FP | PHONE_NUMBER FN | PHONE_NUMBER FP |
+|---|---:|---:|---:|---:|
+| Ďalšia kópia presnej zhody | 0 | 0 | 0 | 0 |
+| Rovnaké hranice, odlišná kategória | 42 | 101 | 3 | 241 |
+| Odlišné hranice, prekryv v rovnakej kategórii | 80 | 73 | 36 | 37 |
+| Odlišné hranice, prekryv iba v iných kategóriách | 13 | 87 | 38 | 57 |
+| Bez prekryvu | 374 | 117 | 91 | 13 |
+| **Spolu** | **509** | **378** | **168** | **348** |
+
+Pri menách sa 374 z 509 nespárovaných referenčných anotácií (73,48 %) neprekrývalo so žiadnou predikciou. Pri 42 ďalších výskytoch nástroj určil presné hranice mena, ale priradil kategóriu `LOCATION` (19), `ORGANIZATION` (17) alebo `NRP` (6).
+
+Pri telefónnych číslach malo 241 z 348 falošne pozitívnych predikcií (69,25 %) presne rovnaké hranice ako anotácia inej kategórie. Išlo o `SOCIALNUMBER` (128), `IDCARD` (41), `IP_ADDRESS` (40), `PASSPORT` (18) a `DRIVERLICENSE` (14). Iba 13 falošne pozitívnych predikcií sa neprekrývalo so žiadnou referenčnou anotáciou.
+
+### Potenciálne pokrytie pri maskovaní
+
+Podiely v tabuľke počítame zo všetkých referenčných výskytov danej kategórie. Presná zhoda je súčasťou úplného pokrytia. Pri úplnom pokrytí môže k zakrytiu jedného výskytu prispieť viacero predikcií rôznych kategórií.
+
+| Kategória | Výskyty | Presná zhoda (TP) | Úplné pokrytie | Čiastočné pokrytie | Bez pokrytia |
+|---|---:|---:|---:|---:|---:|
+| PERSON | 618 | 109 (17,64 %) | 235 (38,03 %) | 9 (1,46 %) | 374 (60,52 %) |
+| PHONE_NUMBER | 244 | 76 (31,15 %) | 84 (34,43 %) | 69 (28,28 %) | 91 (37,30 %) |
+
+Pri maskovaní všetkých predikovaných úsekov by sa úplne zakrylo aj 126 výskytov mien a 8 výskytov telefónnych čísel, ktoré nesplnili kritérium presnej zhody. Pri 383 menách a 160 telefónnych číslach by aspoň jeden znak zostal viditeľný. Pri čiastočnom pokrytí môže ísť aj o medzeru alebo interpunkciu. Na posúdenie viditeľnosti samotných číslic by bolo potrebné preskúmať pôvodný text.
+
+Z 618 referenčných výskytov mien vzniklo spojením častí 72. Aj keby všetkých 72 patrilo medzi 374 výskytov bez prekryvu, aspoň 302 z 546 pôvodne samostatných výskytov by zostalo úplne bez pokrytia. Samotné pravidlo spájania preto nevysvetľuje rozsah vynechaných mien.
