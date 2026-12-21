@@ -254,3 +254,35 @@ Porovnajte hodnotu `Grouped SHA-256` s kontrolným súčtom výsledného súboru
 ```text
 e7e9e4465ddf2706b8bbbe207f20f6ab67f3a168fb62d52dc994bce9064b4e9f
 ```
+
+## Detekcia entít pomocou Presidio Analyzer
+
+Na detekciu použijeme [Presidio Analyzer](https://pypi.org/project/presidio-analyzer/2.2.366/) s anglickým modelom spaCy `en_core_web_lg`. Skript používa predvolené rozpoznávače pre angličtinu. Prah skóre `0.0` umožňuje uložiť aj predikcie s nízkym skóre na neskoršie vyhodnotenie.
+
+### Prostredie vo Windows
+
+Príkazy pre PowerShell spustite z koreňového adresára projektu. Prostredie pre Presidio používa Python 3.12.10. Príkazy volajú jeho interpret priamo.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install presidio-analyzer==2.2.366 spacy==3.8.21
+.\.venv\Scripts\python.exe -m spacy download en_core_web_lg
+.\.venv\Scripts\python.exe -m pip check
+```
+
+### Overenie inštalácie
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_presidio.py
+```
+
+Skript vypíše verzie Pythonu, analyzátora, knižnice spaCy a modelu, zoznam podporovaných kategórií a výsledky na krátkom anglickom texte. Výpis `Presidio check: OK` potvrdzuje načítanie modelu a presnú detekciu ukážkovej e-mailovej adresy.
+
+### Spracovanie vzorky
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_presidio.py --sample
+```
+
+Skript overí kontrolný súčet súboru `sample_en_eval.jsonl` a analyzátoru odovzdá iba obsah poľa `source_text`. Výstup `data/processed/presidio_predictions.jsonl` obsahuje jeden riadok pre každý z 996 vstupov. Pole `record_id` zodpovedá číslu riadka vstupnej vzorky od 1. V poli `entities` sa pre každú predikciu ukladajú hranice `start` a `end`, pôvodná kategória `label` a skóre `score`. Pri zázname bez detekcie zostáva zoznam prázdny. Výpis v konzole sumarizuje počet predikcií podľa pôvodných kategórií nástroja.
