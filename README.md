@@ -360,3 +360,50 @@ Skript overí kontrolné súčty súborov `reference_en_grouped.jsonl` a `presid
 Za správnu detekciu (TP) považujeme zhodu identifikátora záznamu, kategórie po zjednotení, začiatku aj konca úseku. Každú predikciu a každú referenčnú anotáciu možno spárovať iba raz. Nespárované predikcie vybraných kategórií sa počítajú ako FP a nespárované referenčné anotácie vybraných kategórií ako FN. Čiastočný prekryv na zhodu nestačí. Riadok `Micro (4)` uvádza precision, recall a F1 vypočítané zo súčtov TP, FP a FN za tieto štyri kategórie. Pokrývajú 1 467 zo 6 211 referenčných anotácií (23,62 %).
 
 Doplňujúca analýza využíva všetky záznamy. Skript počíta záznamy bez referenčných anotácií s aspoň jednou predikciou a predikcie `URL` v hraniciach referenčných e-mailových adries. Pri každej predikcii `US_DRIVER_LICENSE` zisťuje, ktoré referenčné kategórie majú v tom istom zázname presne rovnaké hranice. Ak sa hranice nezhodujú so žiadnou anotáciou, výsledok označí ako `(no exact span)`. Tieto diagnostické počty sa uvádzajú oddelene od metrík štyroch kategórií.
+
+### Výsledky pri presnej zhode hraníc a kategórie
+
+| Kategória | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| PERSON | 109 | 378 | 509 | 22,38 % | 17,64 % | 19,73 % |
+| EMAIL | 326 | 21 | 6 | 93,95 % | 98,19 % | 96,02 % |
+| PHONE_NUMBER | 76 | 348 | 168 | 17,92 % | 31,15 % | 22,75 % |
+| IP_ADDRESS | 266 | 6 | 7 | 97,79 % | 97,44 % | 97,61 % |
+| **Micro (4)** | **777** | **753** | **690** | **50,78 %** | **52,97 %** | **51,85 %** |
+
+Najvyššie F1 dosiahli IP adresy (97,61 %) a e-mailové adresy (96,02 %). Pri menách sa s referenčnou anotáciou presne zhodovalo 109 zo 618 výskytov. Pri telefónnych číslach sa presne zhodovalo 76 zo 424 predikcií. Na kategórie `PERSON` a `PHONE_NUMBER` spolu pripadlo 677 zo 690 FN (98,12 %) a 726 zo 753 FP (96,41 %) v rámci štyroch hodnotených kategórií.
+
+### Doplňujúce zistenia zo všetkých kategórií
+
+- V 72 zo 115 záznamov bez referenčných anotácií (62,61 %) nástroj označil aspoň jeden úsek. Pri interpretácii treba zohľadniť rozdiely medzi kategóriami nástroja a rozsahom anotácií datasetu.
+- Z 461 predikcií `URL` sa 363 (78,74 %) nachádzalo v hraniciach referenčnej anotácie `EMAIL`. Pri porovnaní s e-mailovými adresami rozpoznanými samotným nástrojom to bolo 381 (82,65 %).
+- Pri 1 190 predikciách `US_DRIVER_LICENSE` sme zisťovali, ktorá referenčná kategória má v danom zázname rovnaké hranice. V 468 prípadoch sa rozsah zhodoval s pasom alebo preukazom totožnosti. V 107 prípadoch sa zhodoval s vodičským preukazom.
+
+| Referenčná kategória na rovnakých pozíciách | Počet predikcií US_DRIVER_LICENSE |
+|---|---:|
+| Bez presnej zhody hraníc | 533 |
+| PASSPORT | 266 |
+| IDCARD | 202 |
+| DRIVERLICENSE | 107 |
+| SOCIALNUMBER | 70 |
+| USERNAME | 7 |
+| POSTCODE | 5 |
+| **Spolu** | **1 190** |
+
+Úseky bez presnej zhody hraníc sa môžu čiastočne prekrývať s anotáciami. Predikcie `URL` a `US_DRIVER_LICENSE` sú mimo výpočtu Micro (4).
+
+### Analýza chýb pri menách a telefónnych číslach
+
+```powershell
+.\.venv\Scripts\python.exe scripts\analyze_presidio_errors.py
+```
+
+Skript používa tie isté dva súbory a rovnaké pravidlá presnej zhody ako `evaluate_presidio.py`. Pri každej nespárovanej anotácii (FN) skúma všetky predikcie v tom istom zázname. Pri každej nespárovanej predikcii (FP) skúma všetky referenčné anotácie v zázname. Každý výskyt zaradí do prvej vyhovujúcej skupiny.
+
+1. Ďalšia kópia už spárovaného úseku s rovnakou kategóriou.
+2. Rovnaké hranice a odlišná kategória.
+3. Odlišné hranice s prekryvom v rovnakej kategórii.
+4. Odlišné hranice s prekryvom iba v iných kategóriách.
+5. Bez prekryvu.
+
+Skript zároveň pre každý referenčný výskyt mena alebo telefónneho čísla zisťuje, či zjednotenie všetkých predikovaných rozsahov pokrýva všetky znaky (`Full`), časť znakov (`Partial`) alebo žiadny znak (`None`). Započítava aj medzery a interpunkciu vnútri referenčného rozsahu. Tento výpočet opisuje potenciálne pokrytie pri maskovaní všetkých predikovaných úsekov bez ohľadu na kategóriu. Skutočný anonymizovaný text sa v tomto kroku nevytvára.
