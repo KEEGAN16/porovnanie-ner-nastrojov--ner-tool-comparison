@@ -302,3 +302,61 @@ Obe predikcie `URL` ležia v rozsahu jednej predikcie `EMAIL_ADDRESS`. Pri sprac
 Skript overí kontrolný súčet súboru `sample_en_eval.jsonl` a analyzátoru odovzdá iba obsah poľa `source_text`. Výstup `data/processed/presidio_predictions.jsonl` obsahuje jeden riadok pre každý z 996 vstupov. Pole `record_id` zodpovedá číslu riadka vstupnej vzorky od 1. V poli `entities` sa pre každú predikciu ukladajú hranice `start` a `end`, pôvodná kategória `label` a skóre `score`. Pri zázname bez detekcie zostáva zoznam prázdny. Výpis v konzole sumarizuje počet predikcií podľa pôvodných kategórií nástroja.
 
 Skript uvádza aj počet predikcií `URL`, ktoré celé ležia v rozsahu aspoň jednej predikcie `EMAIL_ADDRESS` alebo `EMAIL` v tom istom zázname, a počet záznamov s týmto javom. Započíta aj zhodné hranice. Každú predikciu `URL` počíta najviac raz. Tieto počty opisujú prekryvy medzi predikciami. Správnosť detekcie sa posudzuje samostatne porovnaním s referenčnými anotáciami.
+
+### Výsledky detekcie pri prahu 0,0
+
+Presidio označilo 6 621 úsekov v 919 z 996 záznamov. V 77 záznamoch neoznačilo žiadny úsek. Vo výstupe sa vyskytlo 17 z 24 podporovaných kategórií. Jeden textový úsek môže byť súčasťou viacerých predikcií.
+
+<details>
+<summary>Počty predikcií podľa pôvodných kategórií Presidio</summary>
+
+| Kategória | Počet predikcií |
+|---|---:|
+| US_DRIVER_LICENSE | 1 190 |
+| DATE_TIME | 1 004 |
+| US_BANK_NUMBER | 584 |
+| ORGANIZATION | 521 |
+| PERSON | 487 |
+| US_SSN | 485 |
+| URL | 461 |
+| PHONE_NUMBER | 424 |
+| LOCATION | 399 |
+| US_PASSPORT | 362 |
+| EMAIL_ADDRESS | 347 |
+| IP_ADDRESS | 272 |
+| NRP | 35 |
+| UK_NHS | 23 |
+| US_ITIN | 19 |
+| MEDICAL_LICENSE | 4 |
+| CREDIT_CARD | 4 |
+| **Spolu** | **6 621** |
+
+</details>
+
+Z 461 predikcií kategórie `URL` sa 381 (82,65 %) nachádzalo v hraniciach e-mailovej adresy rozpoznanej tým istým nástrojom. Tento jav sa vyskytol v 198 z 996 záznamov (19,88 %). Pri porovnaní s referenčnou anotáciou sa príslušné počty zisťujú samostatne.
+
+Kontrolný súčet SHA-256 súboru `data/processed/presidio_predictions.jsonl`
+
+```text
+885a3df18b99097f1934b92e2c7140a93f171dd5c9e2ce926bb5f515a33f55fa
+```
+
+### Predbežné vyhodnotenie štyroch kategórií
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_presidio.py
+```
+
+Skript overí kontrolné súčty súborov `reference_en_grouped.jsonl` a `presidio_predictions.jsonl` z uvedeného behu a zhodu identifikátorov záznamov. Pri prvom porovnaní sme vybrali štyri kategórie s priamym významovým priradením.
+
+| Referenčná kategória | Kategória Presidio | Referenčné výskyty | Predikcie |
+|---|---|---:|---:|
+| PERSON | PERSON | 618 | 487 |
+| EMAIL | EMAIL_ADDRESS, EMAIL | 332 | 347 |
+| PHONE_NUMBER | PHONE_NUMBER | 244 | 424 |
+| IP_ADDRESS | IP_ADDRESS | 273 | 272 |
+| **Spolu** | | **1 467** | **1 530** |
+
+Za správnu detekciu (TP) považujeme zhodu identifikátora záznamu, kategórie po zjednotení, začiatku aj konca úseku. Každú predikciu a každú referenčnú anotáciu možno spárovať iba raz. Nespárované predikcie vybraných kategórií sa počítajú ako FP a nespárované referenčné anotácie vybraných kategórií ako FN. Čiastočný prekryv na zhodu nestačí. Riadok `Micro (4)` uvádza precision, recall a F1 vypočítané zo súčtov TP, FP a FN za tieto štyri kategórie. Pokrývajú 1 467 zo 6 211 referenčných anotácií (23,62 %).
+
+Doplňujúca analýza využíva všetky záznamy. Skript počíta záznamy bez referenčných anotácií s aspoň jednou predikciou a predikcie `URL` v hraniciach referenčných e-mailových adries. Pri každej predikcii `US_DRIVER_LICENSE` zisťuje, ktoré referenčné kategórie majú v tom istom zázname presne rovnaké hranice. Ak sa hranice nezhodujú so žiadnou anotáciou, výsledok označí ako `(no exact span)`. Tieto diagnostické počty sa uvádzajú oddelene od metrík štyroch kategórií.
