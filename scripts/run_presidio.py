@@ -66,6 +66,16 @@ def check_installation(analyzer):
     print("Presidio check: OK")
 
 
+def count_urls_in_emails(entities):
+    """Count each URL prediction once if it lies within a predicted email."""
+    emails = [e for e in entities if e["label"] in {"EMAIL", "EMAIL_ADDRESS"}]
+    return sum(
+        any(email["start"] <= url["start"] and url["end"] <= email["end"]
+            for email in emails)
+        for url in entities if url["label"] == "URL"
+    )
+
+
 def run_sample(analyzer):
     raw = SAMPLE.read_bytes()
     if hashlib.sha256(raw).hexdigest() != EXPECTED_SHA256:
@@ -73,6 +83,8 @@ def run_sample(analyzer):
     rows = raw.splitlines()
     counts = Counter()
     empty = 0
+    urls_in_emails = 0
+    records_with_nested_urls = 0
     digest = hashlib.sha256()
     temp = NamedTemporaryFile(dir=OUTPUT.parent, delete=False)
     temp_path = Path(temp.name)
@@ -82,6 +94,10 @@ def run_sample(analyzer):
                 text = json.loads(line)["source_text"]
                 entities = detect(analyzer, text)
                 counts.update(entity["label"] for entity in entities)
+                nested_urls = count_urls_in_emails(entities)
+                urls_in_emails += nested_urls
+                if nested_urls:
+                    records_with_nested_urls += 1
                 if not entities:
                     empty += 1
                 prediction = {"record_id": record_id, "entities": entities}
@@ -98,6 +114,8 @@ def run_sample(analyzer):
     print(f"Predicted spans: {counts.total()} | Labels: {len(counts)}")
     for label, count in counts.most_common():
         print(f"{label:<24} {count:>6}")
+    print(f"URL predictions within predicted emails: {urls_in_emails} of {counts['URL']}")
+    print(f"Records with such URLs: {records_with_nested_urls} of {len(rows)}")
     print(f"Output: {OUTPUT.name}")
     print(f"Predictions SHA-256: {digest.hexdigest()}")
 

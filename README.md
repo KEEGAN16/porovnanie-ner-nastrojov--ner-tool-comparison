@@ -279,6 +279,20 @@ py -3.12 -m venv .venv
 
 Skript vypíše verzie Pythonu, analyzátora, knižnice spaCy a modelu, zoznam podporovaných kategórií a výsledky na krátkom anglickom texte. Výpis `Presidio check: OK` potvrdzuje načítanie modelu a presnú detekciu ukážkovej e-mailovej adresy.
 
+Pri overení vo Windows sme použili Python 3.12.10, Presidio Analyzer 2.2.366, spaCy 3.8.21 a model `en_core_web_lg` 3.8.0. Analyzátor uviedol 24 podporovaných kategórií pre angličtinu.
+
+Pre vetu `Jane Smith works in London. Her email is jane.smith@example.com` vrátil päť predikcií.
+
+| Kategória | Rozsah [začiatok, koniec) | Rozpoznaný text | Skóre |
+|---|---|---|---:|
+| PERSON | [0, 10) | `Jane Smith` | 0,850 |
+| LOCATION | [20, 26) | `London` | 0,850 |
+| URL | [41, 48) | `jane.sm` | 0,500 |
+| EMAIL_ADDRESS | [41, 63) | `jane.smith@example.com` | 1,000 |
+| URL | [52, 63) | `example.com` | 0,500 |
+
+Obe predikcie `URL` ležia v rozsahu jednej predikcie `EMAIL_ADDRESS`. Pri spracovaní vzorky zachovávame všetky výstupy analyzátora vrátane prekryvov.
+
 ### Spracovanie vzorky
 
 ```powershell
@@ -286,3 +300,5 @@ Skript vypíše verzie Pythonu, analyzátora, knižnice spaCy a modelu, zoznam p
 ```
 
 Skript overí kontrolný súčet súboru `sample_en_eval.jsonl` a analyzátoru odovzdá iba obsah poľa `source_text`. Výstup `data/processed/presidio_predictions.jsonl` obsahuje jeden riadok pre každý z 996 vstupov. Pole `record_id` zodpovedá číslu riadka vstupnej vzorky od 1. V poli `entities` sa pre každú predikciu ukladajú hranice `start` a `end`, pôvodná kategória `label` a skóre `score`. Pri zázname bez detekcie zostáva zoznam prázdny. Výpis v konzole sumarizuje počet predikcií podľa pôvodných kategórií nástroja.
+
+Skript uvádza aj počet predikcií `URL`, ktoré celé ležia v rozsahu aspoň jednej predikcie `EMAIL_ADDRESS` alebo `EMAIL` v tom istom zázname, a počet záznamov s týmto javom. Započíta aj zhodné hranice. Každú predikciu `URL` počíta najviac raz. Tieto počty opisujú prekryvy medzi predikciami. Správnosť detekcie sa posudzuje samostatne porovnaním s referenčnými anotáciami.
