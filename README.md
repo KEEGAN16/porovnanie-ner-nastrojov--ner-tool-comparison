@@ -254,3 +254,186 @@ Porovnajte hodnotu `Grouped SHA-256` s kontrolným súčtom výsledného súboru
 ```text
 e7e9e4465ddf2706b8bbbe207f20f6ab67f3a168fb62d52dc994bce9064b4e9f
 ```
+
+## Detekcia entít pomocou Presidio Analyzer
+
+Na detekciu použijeme [Presidio Analyzer](https://pypi.org/project/presidio-analyzer/2.2.366/) s anglickým modelom spaCy `en_core_web_lg`. Skript používa predvolené rozpoznávače pre angličtinu. Prah skóre `0.0` umožňuje uložiť aj predikcie s nízkym skóre na neskoršie vyhodnotenie.
+
+### Prostredie vo Windows
+
+Príkazy pre PowerShell spustite z koreňového adresára projektu. Prostredie pre Presidio používa Python 3.12.10. Príkazy volajú jeho interpret priamo.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install presidio-analyzer==2.2.366 spacy==3.8.21
+.\.venv\Scripts\python.exe -m spacy download en_core_web_lg
+.\.venv\Scripts\python.exe -m pip check
+```
+
+### Overenie inštalácie
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_presidio.py
+```
+
+Skript vypíše verzie Pythonu, analyzátora, knižnice spaCy a modelu, zoznam podporovaných kategórií a výsledky na krátkom anglickom texte. Výpis `Presidio check: OK` potvrdzuje načítanie modelu a presnú detekciu ukážkovej e-mailovej adresy.
+
+Pri overení vo Windows sme použili Python 3.12.10, Presidio Analyzer 2.2.366, spaCy 3.8.21 a model `en_core_web_lg` 3.8.0. Analyzátor uviedol 24 podporovaných kategórií pre angličtinu.
+
+Pre vetu `Jane Smith works in London. Her email is jane.smith@example.com` vrátil päť predikcií.
+
+| Kategória | Rozsah [začiatok, koniec) | Rozpoznaný text | Skóre |
+|---|---|---|---:|
+| PERSON | [0, 10) | `Jane Smith` | 0,850 |
+| LOCATION | [20, 26) | `London` | 0,850 |
+| URL | [41, 48) | `jane.sm` | 0,500 |
+| EMAIL_ADDRESS | [41, 63) | `jane.smith@example.com` | 1,000 |
+| URL | [52, 63) | `example.com` | 0,500 |
+
+Obe predikcie `URL` ležia v rozsahu jednej predikcie `EMAIL_ADDRESS`. Pri spracovaní vzorky zachovávame všetky výstupy analyzátora vrátane prekryvov.
+
+### Spracovanie vzorky
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_presidio.py --sample
+```
+
+Skript overí kontrolný súčet súboru `sample_en_eval.jsonl` a analyzátoru odovzdá iba obsah poľa `source_text`. Výstup `data/processed/presidio_predictions.jsonl` obsahuje jeden riadok pre každý z 996 vstupov. Pole `record_id` zodpovedá číslu riadka vstupnej vzorky od 1. V poli `entities` sa pre každú predikciu ukladajú hranice `start` a `end`, pôvodná kategória `label` a skóre `score`. Pri zázname bez detekcie zostáva zoznam prázdny. Výpis v konzole sumarizuje počet predikcií podľa pôvodných kategórií nástroja.
+
+Skript uvádza aj počet predikcií `URL`, ktoré celé ležia v rozsahu aspoň jednej predikcie `EMAIL_ADDRESS` alebo `EMAIL` v tom istom zázname, a počet záznamov s týmto javom. Započíta aj zhodné hranice. Každú predikciu `URL` počíta najviac raz. Tieto počty opisujú prekryvy medzi predikciami. Správnosť detekcie sa posudzuje samostatne porovnaním s referenčnými anotáciami.
+
+### Výsledky detekcie pri prahu 0,0
+
+Presidio označilo 6 621 úsekov v 919 z 996 záznamov. V 77 záznamoch neoznačilo žiadny úsek. Vo výstupe sa vyskytlo 17 z 24 podporovaných kategórií. Jeden textový úsek môže byť súčasťou viacerých predikcií.
+
+<details>
+<summary>Počty predikcií podľa pôvodných kategórií Presidio</summary>
+
+| Kategória | Počet predikcií |
+|---|---:|
+| US_DRIVER_LICENSE | 1 190 |
+| DATE_TIME | 1 004 |
+| US_BANK_NUMBER | 584 |
+| ORGANIZATION | 521 |
+| PERSON | 487 |
+| US_SSN | 485 |
+| URL | 461 |
+| PHONE_NUMBER | 424 |
+| LOCATION | 399 |
+| US_PASSPORT | 362 |
+| EMAIL_ADDRESS | 347 |
+| IP_ADDRESS | 272 |
+| NRP | 35 |
+| UK_NHS | 23 |
+| US_ITIN | 19 |
+| MEDICAL_LICENSE | 4 |
+| CREDIT_CARD | 4 |
+| **Spolu** | **6 621** |
+
+</details>
+
+Z 461 predikcií kategórie `URL` sa 381 (82,65 %) nachádzalo v hraniciach e-mailovej adresy rozpoznanej tým istým nástrojom. Tento jav sa vyskytol v 198 z 996 záznamov (19,88 %). Pri porovnaní s referenčnou anotáciou sa príslušné počty zisťujú samostatne.
+
+Kontrolný súčet SHA-256 súboru `data/processed/presidio_predictions.jsonl`
+
+```text
+885a3df18b99097f1934b92e2c7140a93f171dd5c9e2ce926bb5f515a33f55fa
+```
+
+### Predbežné vyhodnotenie štyroch kategórií
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_presidio.py
+```
+
+Skript overí kontrolné súčty súborov `reference_en_grouped.jsonl` a `presidio_predictions.jsonl` z uvedeného behu a zhodu identifikátorov záznamov. Pri prvom porovnaní sme vybrali štyri kategórie s priamym významovým priradením.
+
+| Referenčná kategória | Kategória Presidio | Referenčné výskyty | Predikcie |
+|---|---|---:|---:|
+| PERSON | PERSON | 618 | 487 |
+| EMAIL | EMAIL_ADDRESS, EMAIL | 332 | 347 |
+| PHONE_NUMBER | PHONE_NUMBER | 244 | 424 |
+| IP_ADDRESS | IP_ADDRESS | 273 | 272 |
+| **Spolu** | | **1 467** | **1 530** |
+
+Za správnu detekciu (TP) považujeme zhodu identifikátora záznamu, kategórie po zjednotení, začiatku aj konca úseku. Každú predikciu a každú referenčnú anotáciu možno spárovať iba raz. Nespárované predikcie vybraných kategórií sa počítajú ako FP a nespárované referenčné anotácie vybraných kategórií ako FN. Čiastočný prekryv na zhodu nestačí. Riadok `Micro (4)` uvádza precision, recall a F1 vypočítané zo súčtov TP, FP a FN za tieto štyri kategórie. Pokrývajú 1 467 zo 6 211 referenčných anotácií (23,62 %).
+
+Doplňujúca analýza využíva všetky záznamy. Skript počíta záznamy bez referenčných anotácií s aspoň jednou predikciou a predikcie `URL` v hraniciach referenčných e-mailových adries. Pri každej predikcii `US_DRIVER_LICENSE` zisťuje, ktoré referenčné kategórie majú v tom istom zázname presne rovnaké hranice. Ak sa hranice nezhodujú so žiadnou anotáciou, výsledok označí ako `(no exact span)`. Tieto diagnostické počty sa uvádzajú oddelene od metrík štyroch kategórií.
+
+### Výsledky pri presnej zhode hraníc a kategórie
+
+| Kategória | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| PERSON | 109 | 378 | 509 | 22,38 % | 17,64 % | 19,73 % |
+| EMAIL | 326 | 21 | 6 | 93,95 % | 98,19 % | 96,02 % |
+| PHONE_NUMBER | 76 | 348 | 168 | 17,92 % | 31,15 % | 22,75 % |
+| IP_ADDRESS | 266 | 6 | 7 | 97,79 % | 97,44 % | 97,61 % |
+| **Micro (4)** | **777** | **753** | **690** | **50,78 %** | **52,97 %** | **51,85 %** |
+
+Najvyššie F1 dosiahli IP adresy (97,61 %) a e-mailové adresy (96,02 %). Pri menách sa s referenčnou anotáciou presne zhodovalo 109 zo 618 výskytov. Pri telefónnych číslach sa presne zhodovalo 76 zo 424 predikcií. Na kategórie `PERSON` a `PHONE_NUMBER` spolu pripadlo 677 zo 690 FN (98,12 %) a 726 zo 753 FP (96,41 %) v rámci štyroch hodnotených kategórií.
+
+### Doplňujúce zistenia zo všetkých kategórií
+
+- V 72 zo 115 záznamov bez referenčných anotácií (62,61 %) nástroj označil aspoň jeden úsek. Pri interpretácii treba zohľadniť rozdiely medzi kategóriami nástroja a rozsahom anotácií datasetu.
+- Z 461 predikcií `URL` sa 363 (78,74 %) nachádzalo v hraniciach referenčnej anotácie `EMAIL`. Pri porovnaní s e-mailovými adresami rozpoznanými samotným nástrojom to bolo 381 (82,65 %).
+- Pri 1 190 predikciách `US_DRIVER_LICENSE` sme zisťovali, ktorá referenčná kategória má v danom zázname rovnaké hranice. V 468 prípadoch sa rozsah zhodoval s pasom alebo preukazom totožnosti. V 107 prípadoch sa zhodoval s vodičským preukazom.
+
+| Referenčná kategória na rovnakých pozíciách | Počet predikcií US_DRIVER_LICENSE |
+|---|---:|
+| Bez presnej zhody hraníc | 533 |
+| PASSPORT | 266 |
+| IDCARD | 202 |
+| DRIVERLICENSE | 107 |
+| SOCIALNUMBER | 70 |
+| USERNAME | 7 |
+| POSTCODE | 5 |
+| **Spolu** | **1 190** |
+
+Úseky bez presnej zhody hraníc sa môžu čiastočne prekrývať s anotáciami. Predikcie `URL` a `US_DRIVER_LICENSE` sú mimo výpočtu Micro (4).
+
+### Analýza chýb pri menách a telefónnych číslach
+
+```powershell
+.\.venv\Scripts\python.exe scripts\analyze_presidio_errors.py
+```
+
+Skript používa tie isté dva súbory a rovnaké pravidlá presnej zhody ako `evaluate_presidio.py`. Pri každej nespárovanej anotácii (FN) skúma všetky predikcie v tom istom zázname. Pri každej nespárovanej predikcii (FP) skúma všetky referenčné anotácie v zázname. Každý výskyt zaradí do prvej vyhovujúcej skupiny.
+
+1. Ďalšia kópia už spárovaného úseku s rovnakou kategóriou.
+2. Rovnaké hranice a odlišná kategória.
+3. Odlišné hranice s prekryvom v rovnakej kategórii.
+4. Odlišné hranice s prekryvom iba v iných kategóriách.
+5. Bez prekryvu.
+
+Skript zároveň pre každý referenčný výskyt mena alebo telefónneho čísla zisťuje, či zjednotenie všetkých predikovaných rozsahov pokrýva všetky znaky (`Full`), časť znakov (`Partial`) alebo žiadny znak (`None`). Započítava aj medzery a interpunkciu vnútri referenčného rozsahu. Tento výpočet opisuje potenciálne pokrytie pri maskovaní všetkých predikovaných úsekov bez ohľadu na kategóriu. Skutočný anonymizovaný text sa v tomto kroku nevytvára.
+
+### Výsledky analýzy chýb
+
+Nasledujúca tabuľka rozdeľuje chyby pri presnej zhode podľa vzťahu medzi hranicami úsekov a kategóriami. Každý stĺpec má vlastný súčet. Jeden nesprávne ohraničený úsek môže viesť k jednej nespárovanej anotácii aj k jednej nespárovanej predikcii.
+
+| Vzťah k úsekom na druhej strane porovnania | PERSON FN | PERSON FP | PHONE_NUMBER FN | PHONE_NUMBER FP |
+|---|---:|---:|---:|---:|
+| Ďalšia kópia presnej zhody | 0 | 0 | 0 | 0 |
+| Rovnaké hranice, odlišná kategória | 42 | 101 | 3 | 241 |
+| Odlišné hranice, prekryv v rovnakej kategórii | 80 | 73 | 36 | 37 |
+| Odlišné hranice, prekryv iba v iných kategóriách | 13 | 87 | 38 | 57 |
+| Bez prekryvu | 374 | 117 | 91 | 13 |
+| **Spolu** | **509** | **378** | **168** | **348** |
+
+Pri menách sa 374 z 509 nespárovaných referenčných anotácií (73,48 %) neprekrývalo so žiadnou predikciou. Pri 42 ďalších výskytoch nástroj určil presné hranice mena, ale priradil kategóriu `LOCATION` (19), `ORGANIZATION` (17) alebo `NRP` (6).
+
+Pri telefónnych číslach malo 241 z 348 falošne pozitívnych predikcií (69,25 %) presne rovnaké hranice ako anotácia inej kategórie. Išlo o `SOCIALNUMBER` (128), `IDCARD` (41), `IP_ADDRESS` (40), `PASSPORT` (18) a `DRIVERLICENSE` (14). Iba 13 falošne pozitívnych predikcií sa neprekrývalo so žiadnou referenčnou anotáciou.
+
+### Potenciálne pokrytie pri maskovaní
+
+Podiely v tabuľke počítame zo všetkých referenčných výskytov danej kategórie. Presná zhoda je súčasťou úplného pokrytia. Pri úplnom pokrytí môže k zakrytiu jedného výskytu prispieť viacero predikcií rôznych kategórií.
+
+| Kategória | Výskyty | Presná zhoda (TP) | Úplné pokrytie | Čiastočné pokrytie | Bez pokrytia |
+|---|---:|---:|---:|---:|---:|
+| PERSON | 618 | 109 (17,64 %) | 235 (38,03 %) | 9 (1,46 %) | 374 (60,52 %) |
+| PHONE_NUMBER | 244 | 76 (31,15 %) | 84 (34,43 %) | 69 (28,28 %) | 91 (37,30 %) |
+
+Pri maskovaní všetkých predikovaných úsekov by sa úplne zakrylo aj 126 výskytov mien a 8 výskytov telefónnych čísel, ktoré nesplnili kritérium presnej zhody. Pri 383 menách a 160 telefónnych číslach by aspoň jeden znak zostal viditeľný. Pri čiastočnom pokrytí môže ísť aj o medzeru alebo interpunkciu. Na posúdenie viditeľnosti samotných číslic by bolo potrebné preskúmať pôvodný text.
+
+Z 618 referenčných výskytov mien vzniklo spojením častí 72. Aj keby všetkých 72 patrilo medzi 374 výskytov bez prekryvu, aspoň 302 z 546 pôvodne samostatných výskytov by zostalo úplne bez pokrytia. Samotné pravidlo spájania preto nevysvetľuje rozsah vynechaných mien.
