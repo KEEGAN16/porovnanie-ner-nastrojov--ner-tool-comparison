@@ -434,7 +434,7 @@ Podiely v tabuľke počítame zo všetkých referenčných výskytov danej kateg
 | PERSON | 618 | 109 (17,64 %) | 235 (38,03 %) | 9 (1,46 %) | 374 (60,52 %) |
 | PHONE_NUMBER | 244 | 76 (31,15 %) | 84 (34,43 %) | 69 (28,28 %) | 91 (37,30 %) |
 
-Pri maskovaní všetkých predikovaných úsekov by sa úplne zakrylo aj 126 výskytov mien a 8 výskytov telefónnych čísel, ktoré nesplnili kritérium presnej zhody. Pri 383 menách a 160 telefónnych číslach by aspoň jeden znak zostal viditeľný. Pri čiastočnom pokrytí môže ísť aj o medzeru alebo interpunkciu. Na posúdenie viditeľnosti samotných číslic by bolo potrebné preskúmať pôvodný text.
+Pri maskovaní všetkých predikovaných úsekov by sa úplne zakrylo aj 126 výskytov mien a 8 výskytov telefónnych čísel, ktoré nesplnili kritérium presnej zhody. Pri 383 menách a 160 telefónnych číslach by aspoň jeden znak zostal viditeľný. Pri čiastočnom pokrytí môže ísť aj o medzeru alebo interpunkciu. Pokrytie samotných číslic vyhodnocujeme v časti o spoločných kategóriách oboch nástrojov.
 
 Z 618 referenčných výskytov mien vzniklo spojením častí 72. Aj keby všetkých 72 patrilo medzi 374 výskytov bez prekryvu, aspoň 302 z 546 pôvodne samostatných výskytov by zostalo úplne bez pokrytia. Samotné pravidlo spájania preto nevysvetľuje rozsah vynechaných mien.
 
@@ -508,7 +508,11 @@ Presidio dosiahlo vyššie F1 v každej kategórii samostatne. Pri výpočte mic
 
 Parameter `--tool` umožňuje zvoliť aj `presidio` alebo `scrubadub`. Bez parametra skript analyzuje scrubadub. Využíva uložené predikcie a rovnaké pravidlá klasifikácie chýb ako `analyze_presidio_errors.py`. Pôvodný text zo súboru `sample_en_eval.jsonl` slúži na rozbor znakov v e-mailových adresách a číslic v telefónnych číslach.
 
-#### Rozdelenie chýb nástroja scrubadub
+#### Rozdelenie chýb pri presnej zhode
+
+Pri všetkých šiestich nespárovaných anotáciách `EMAIL` našlo Presidio e-mailovú adresu s odlišnými hranicami. Zo skupiny 21 falošne pozitívnych predikcií sa šesť prekrývalo s referenčnou adresou s odlišnými hranicami. Zvyšných 15 sa neprekrývalo so žiadnou referenčnou anotáciou. Počty chýb pri telefónnych číslach sa zhodujú so samostatnou analýzou Presidio vyššie.
+
+Nasledujúca tabuľka uvádza rozdelenie chýb nástroja scrubadub.
 
 | Vzťah k úsekom na druhej strane porovnania | EMAIL FN | EMAIL FP | PHONE_NUMBER FN | PHONE_NUMBER FP |
 |---|---:|---:|---:|---:|
@@ -524,22 +528,37 @@ Z 106 falošne pozitívnych predikcií telefónnych čísel malo 82 (77,36 %) pr
 
 Pri dodatočnej analýze sme rozdelili adresy podľa toho, či časť pred znakom `@` obsahovala aspoň jeden znak mimo ASCII. V stĺpci „Iný prekryv“ uvádzame výskyty, pri ktorých chýbala presná zhoda kategórie aj hraníc, ale aspoň jedna predikcia pokryla časť referenčného úseku alebo celý úsek.
 
-| Časť pred znakom @ | Počet | Presná zhoda | Iný prekryv | Bez prekryvu | Recall |
-|---|---:|---:|---:|---:|---:|
-| Iba znaky ASCII | 314 | 307 | 7 | 0 | 97,77 % |
-| Aspoň jeden znak mimo ASCII | 18 | 0 | 2 | 16 | 0,00 % |
-| **Spolu** | **332** | **307** | **9** | **16** | **92,47 %** |
+| Časť pred znakom @ | Nástroj | Počet | Presná zhoda | Iný prekryv | Bez prekryvu | Recall |
+|---|---|---:|---:|---:|---:|---:|
+| Iba znaky ASCII | Presidio | 314 | 308 | 6 | 0 | 98,09 % |
+| Iba znaky ASCII | scrubadub | 314 | 307 | 7 | 0 | 97,77 % |
+| Aspoň jeden znak mimo ASCII | Presidio | 18 | 18 | 0 | 0 | 100,00 % |
+| Aspoň jeden znak mimo ASCII | scrubadub | 18 | 0 | 2 | 16 | 0,00 % |
 
-Všetkých 16 úplne vynechaných e-mailových adries patrilo do druhej skupiny. Ide o pozorovanie na malej podskupine tejto vzorky. Na určenie vplyvu samotnej diakritiky by bolo potrebné porovnať inak zhodné adresy.
+Pri adresách s výlučne ASCII znakmi pred zavináčom sa počty presných zhôd líšili o jeden výskyt. Z celkového rozdielu 19 presných zhôd pripadalo 18 na malú skupinu adries so znakmi mimo ASCII. Rozdelenie sme skúmali dodatočne po analýze chýb. Výsledok sa vzťahuje na túto vzorku. Na overenie vplyvu samotných znakov by bolo potrebné porovnať dvojice adries, ktoré sa líšia iba týmito znakmi.
 
 #### Potenciálne pokrytie pri maskovaní všetkých predikcií
 
-| Nástroj a kategória | Výskyty | Úplné pokrytie | Čiastočné pokrytie | Bez pokrytia |
-|---|---:|---:|---:|---:|
-| scrubadub · EMAIL | 332 | 312 (93,98 %) | 4 (1,20 %) | 16 (4,82 %) |
-| scrubadub · PHONE_NUMBER | 244 | 26 (10,66 %) | 4 (1,64 %) | 214 (87,70 %) |
-| Presidio · PHONE_NUMBER | 244 | 84 (34,43 %) | 69 (28,28 %) | 91 (37,30 %) |
+Pri výpočte pokrytia spájame predikované rozsahy všetkých kategórií v každom zázname. Posudzujeme, ktoré znaky by sa zakryli pri maskovaní týchto rozsahov. Výsledný upravený text sme v tomto kroku nevytvárali.
 
-Pri všetkých štyroch čiastočne pokrytých výskytoch telefónnych čísel v prípade scrubadub zostala mimo predikovaných rozsahov aspoň jedna číslica. Z 214 výskytov bez prekryvu obsahovalo 213 aspoň jednu číslicu. V zázname 494 na pozíciách `[333, 337)` bola ako `TEL` anotovaná textová hodnota `null`. Kontrolou zhody s pôvodným textom prešla, jej význam je však sporný. V záujme porovnateľnosti sme tento výskyt ponechali v spoločnej referenčnej anotácii pre všetky nástroje.
+| Kategória | Nástroj | Výskyty | Úplné pokrytie | Čiastočné pokrytie | Bez pokrytia |
+|---|---|---:|---:|---:|---:|
+| EMAIL | Presidio | 332 | 331 (99,70 %) | 1 (0,30 %) | 0 (0,00 %) |
+| EMAIL | scrubadub | 332 | 312 (93,98 %) | 4 (1,20 %) | 16 (4,82 %) |
+| PHONE_NUMBER | Presidio | 244 | 84 (34,43 %) | 69 (28,28 %) | 91 (37,30 %) |
+| PHONE_NUMBER | scrubadub | 244 | 26 (10,66 %) | 4 (1,64 %) | 214 (87,70 %) |
 
-Pri interpretácii rozlišujeme presnú zhodu kategórie a hraníc, pokrytie všetkých znakov a pokrytie číslic. Pokrytie počítame zo zjednotenia rozsahov všetkých predikovaných kategórií pred samotnou transformáciou textu.
+Napríklad Presidio správne určilo kategóriu aj obe hranice 326 e-mailových adries. Pri ďalších piatich adresách by maskovanie všetkých predikovaných rozsahov zakrylo celú adresu aj napriek nepresnej zhode.
+
+#### Pokrytie číslic v telefónnych číslach
+
+V zázname 494 na pozíciách `[333, 337)` bola ako `TEL` anotovaná textová hodnota `null`. Kontrolou zhody s pôvodným textom prešla, jej význam je však sporný. Ponechali sme ju v spoločnej referenčnej anotácii aj vo výpočte presných zhôd a pokrytia celých úsekov. Skript uvádza podiely zo všetkých 244 anotácií a tento výskyt vykazuje osobitne. V nasledujúcej tabuľke počítame podiely iba z **243 výskytov s aspoň jednou číslicou**.
+
+| Nástroj | Všetky číslice pokryté | Časť číslic pokrytá | Žiadna číslica pokrytá |
+|---|---:|---:|---:|
+| Presidio | 92 (37,86 %) | 61 (25,10 %) | 90 (37,04 %) |
+| scrubadub | 26 (10,70 %) | 4 (1,65 %) | 213 (87,65 %) |
+
+Presidio pokrylo všetky znaky v 84 referenčných úsekoch. V ďalších ôsmich pokrylo všetky číslice, hoci časť ostatných znakov zostala mimo predikovaných rozsahov. Pri nástroji scrubadub zostala vo všetkých štyroch čiastočne pokrytých úsekoch mimo predikcií aspoň jedna číslica.
+
+Pri maskovaní všetkých predikovaných rozsahov by zostala viditeľná aspoň jedna číslica pri **151 z 243 výskytov (62,14 %)** v prípade Presidio a pri **217 z 243 výskytov (89,30 %)** v prípade scrubadub. Vyššie spoločné micro-F1 nástroja scrubadub tak v tejto vzorke sprevádzalo nižšie pokrytie telefónnych čísel.
