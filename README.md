@@ -479,7 +479,7 @@ fc903240bcb67d097c2ec37eee5454b052b1a0b6cda7a1df19c86d1bc3500d9d
 
 ## Predbežné porovnanie Presidio a scrubadub
 
-Hodnoty pre Presidio vychádzajú z počtov TP, FP a FN zaznamenaných pri predchádzajúcom behu vo Windows. Výsledky scrubadub pochádzajú z kontrolného behu v prostredí Linux. Príkaz nižšie prepočíta obe sady metrík priamo zo súborov s predikciami.
+Spoločný hodnotiaci skript sme spustili vo Windows s Pythonom 3.12.10. Výsledky pre scrubadub sa zhodovali s kontrolným výpočtom v prostredí Linux. Príkaz nižšie prepočíta obe sady metrík priamo zo súborov s predikciami.
 
 Pri porovnaní sme použili dve priamo porovnateľné kategórie s celkovo 576 referenčnými výskytmi (9,27 % zo 6 211). Označenia `email` a `phone` sme priradili ku kategóriám `EMAIL` a `PHONE_NUMBER`. Pri Presidio zodpovedajú týmto kategóriám `EMAIL_ADDRESS` alebo `EMAIL` a `PHONE_NUMBER`. Ostatné kategórie vyhodnotíme podľa rozsahu podpory po zapojení GLiNER.
 
@@ -499,3 +499,47 @@ Skript využíva funkcie zo súboru `scripts/evaluate_presidio.py`. Overí kontr
 | **scrubadub** | **Micro (2)** | **331** | **135** | **245** | **71,03 %** | **57,47 %** | **63,53 %** |
 
 Presidio dosiahlo vyššie F1 v každej kategórii samostatne. Pri výpočte micro-F1 zo súčtov TP, FP a FN dosiahol vyššiu hodnotu scrubadub. V oboch kategóriách spolu mal o 234 menej falošne pozitívnych predikcií, ale aj o 71 menej presných zhôd. Najväčší rozdiel nastal pri telefónnych číslach, pri ktorých Presidio vytvorilo 348 falošne pozitívnych predikcií a scrubadub 106. Pri posudzovaní rizika ponechania citlivých údajov v texte je preto dôležité uviesť aj recall a počet vynechaných výskytov pre každú kategóriu.
+
+### Analýza chýb v spoločných kategóriách
+
+```powershell
+.\.venv-scrubadub\Scripts\python.exe scripts\analyze_common_errors.py --tool both
+```
+
+Parameter `--tool` umožňuje zvoliť aj `presidio` alebo `scrubadub`. Bez parametra skript analyzuje scrubadub. Využíva uložené predikcie a rovnaké pravidlá klasifikácie chýb ako `analyze_presidio_errors.py`. Pôvodný text zo súboru `sample_en_eval.jsonl` slúži na rozbor znakov v e-mailových adresách a číslic v telefónnych číslach.
+
+#### Rozdelenie chýb nástroja scrubadub
+
+| Vzťah k úsekom na druhej strane porovnania | EMAIL FN | EMAIL FP | PHONE_NUMBER FN | PHONE_NUMBER FP |
+|---|---:|---:|---:|---:|
+| Rovnaké hranice, odlišná kategória | 0 | 0 | 0 | 82 |
+| Odlišné hranice, prekryv v rovnakej kategórii | 9 | 9 | 4 | 4 |
+| Odlišné hranice, prekryv iba v iných kategóriách | 0 | 3 | 2 | 13 |
+| Bez prekryvu | 16 | 17 | 214 | 7 |
+| **Spolu** | **25** | **29** | **220** | **106** |
+
+Z 106 falošne pozitívnych predikcií telefónnych čísel malo 82 (77,36 %) presne rovnaké hranice ako anotácia inej kategórie. Išlo o `SOCIALNUMBER` (50), `IP_ADDRESS` (21), `IDCARD` (7) a `DRIVERLICENSE` (4). Z 220 nespárovaných referenčných anotácií telefónnych čísel sa 214 (97,27 %) neprekrývalo so žiadnou predikciou.
+
+#### E-mailové adresy podľa znakov pred zavináčom
+
+Pri dodatočnej analýze sme rozdelili adresy podľa toho, či časť pred znakom `@` obsahovala aspoň jeden znak mimo ASCII. V stĺpci „Iný prekryv“ uvádzame výskyty, pri ktorých chýbala presná zhoda kategórie aj hraníc, ale aspoň jedna predikcia pokryla časť referenčného úseku alebo celý úsek.
+
+| Časť pred znakom @ | Počet | Presná zhoda | Iný prekryv | Bez prekryvu | Recall |
+|---|---:|---:|---:|---:|---:|
+| Iba znaky ASCII | 314 | 307 | 7 | 0 | 97,77 % |
+| Aspoň jeden znak mimo ASCII | 18 | 0 | 2 | 16 | 0,00 % |
+| **Spolu** | **332** | **307** | **9** | **16** | **92,47 %** |
+
+Všetkých 16 úplne vynechaných e-mailových adries patrilo do druhej skupiny. Ide o pozorovanie na malej podskupine tejto vzorky. Na určenie vplyvu samotnej diakritiky by bolo potrebné porovnať inak zhodné adresy.
+
+#### Potenciálne pokrytie pri maskovaní všetkých predikcií
+
+| Nástroj a kategória | Výskyty | Úplné pokrytie | Čiastočné pokrytie | Bez pokrytia |
+|---|---:|---:|---:|---:|
+| scrubadub · EMAIL | 332 | 312 (93,98 %) | 4 (1,20 %) | 16 (4,82 %) |
+| scrubadub · PHONE_NUMBER | 244 | 26 (10,66 %) | 4 (1,64 %) | 214 (87,70 %) |
+| Presidio · PHONE_NUMBER | 244 | 84 (34,43 %) | 69 (28,28 %) | 91 (37,30 %) |
+
+Pri všetkých štyroch čiastočne pokrytých výskytoch telefónnych čísel v prípade scrubadub zostala mimo predikovaných rozsahov aspoň jedna číslica. Z 214 výskytov bez prekryvu obsahovalo 213 aspoň jednu číslicu. V zázname 494 na pozíciách `[333, 337)` bola ako `TEL` anotovaná textová hodnota `null`. Kontrolou zhody s pôvodným textom prešla, jej význam je však sporný. V záujme porovnateľnosti sme tento výskyt ponechali v spoločnej referenčnej anotácii pre všetky nástroje.
+
+Pri interpretácii rozlišujeme presnú zhodu kategórie a hraníc, pokrytie všetkých znakov a pokrytie číslic. Pokrytie počítame zo zjednotenia rozsahov všetkých predikovaných kategórií pred samotnou transformáciou textu.
