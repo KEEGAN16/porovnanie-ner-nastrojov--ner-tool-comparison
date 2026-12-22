@@ -437,3 +437,65 @@ Podiely v tabuľke počítame zo všetkých referenčných výskytov danej kateg
 Pri maskovaní všetkých predikovaných úsekov by sa úplne zakrylo aj 126 výskytov mien a 8 výskytov telefónnych čísel, ktoré nesplnili kritérium presnej zhody. Pri 383 menách a 160 telefónnych číslach by aspoň jeden znak zostal viditeľný. Pri čiastočnom pokrytí môže ísť aj o medzeru alebo interpunkciu. Na posúdenie viditeľnosti samotných číslic by bolo potrebné preskúmať pôvodný text.
 
 Z 618 referenčných výskytov mien vzniklo spojením častí 72. Aj keby všetkých 72 patrilo medzi 374 výskytov bez prekryvu, aspoň 302 z 546 pôvodne samostatných výskytov by zostalo úplne bez pokrytia. Samotné pravidlo spájania preto nevysvetľuje rozsah vynechaných mien.
+
+## Detekcia entít pomocou scrubadub
+
+Ako základný porovnávací nástroj sme použili [scrubadub 2.0.1](https://pypi.org/project/scrubadub/2.0.1/) s nastavením `en_US`. Pri výbere predvolených detektorov sme ponechali konfiguráciu knižnice. Aktívnych bolo sedem detektorov: `credential`, `credit_card`, `email`, `phone`, `social_security_number`, `twitter` a `url`. Nastavenie regiónu ovplyvňuje najmä interpretáciu telefónnych čísel bez medzinárodnej predvoľby. Anglické texty vo vzorke môžu obsahovať údaje z rôznych krajín.
+
+Voliteľné detektory mien sme do základnej konfigurácie nezaradili. Pri porovnaní kategórií vychádzame z aktívnych detektorov v danej konfigurácii. Zoznam kategórií, ktoré sa skutočne vyskytli vo výstupe, závisí aj od konkrétnej vzorky.
+
+### Reprodukcia behu
+
+Kontrolný beh prebehol v prostredí Linux s Pythonom 3.12.16. Vstupný súbor `sample_en_eval.jsonl` a referenčný súbor `reference_en_grouped.jsonl` mali rovnaké kontrolné súčty ako v experimente s Presidio. Nasledujúce príkazy pre PowerShell vytvoria vo Windows samostatné prostredie s Pythonom 3.12. V koreňovom súbore `.gitignore` použite pravidlá `/.venv-scrubadub/` a `/data/processed/`.
+
+```powershell
+py -3.12 -m venv .venv-scrubadub
+.\.venv-scrubadub\Scripts\python.exe -m pip install scrubadub==2.0.1 phonenumbers==9.0.46 python-stdnum==2.2
+.\.venv-scrubadub\Scripts\python.exe -m pip check
+.\.venv-scrubadub\Scripts\python.exe scripts\run_scrubadub.py
+.\.venv-scrubadub\Scripts\python.exe scripts\run_scrubadub.py --sample
+```
+
+Prvý príkaz so skriptom overí hranice ukážkového telefónneho čísla a e-mailovej adresy a zobrazí výsledok metódy `clean()` na tejto vete. Režim `--sample` slúži na detekciu. Skript odovzdáva metóde `iter_filth()` iba pôvodný text. Pri zoskupení prekrývajúcich sa nálezov použije jednotlivé pôvodné rozsahy a označenia. Do súboru `data/processed/scrubadub_predictions.jsonl` ukladá `record_id`, názov nástroja a zoznam nálezov s poľami `start`, `end` a `label`. Každý vstup má jeden výstupný riadok vrátane záznamov s prázdnym zoznamom.
+
+### Výsledky detekcie
+
+V 330 z 996 textov sme získali 576 predikcií. V 666 textoch nástroj neoznačil žiadny úsek. Z 115 záznamov bez referenčných anotácií obsahovali tri aspoň jednu predikciu.
+
+| Pôvodná kategória | Počet predikcií |
+|---|---:|
+| email | 336 |
+| phone | 130 |
+| social_security_number | 103 |
+| twitter | 6 |
+| credit_card | 1 |
+| **Spolu** | **576** |
+
+Dva behy poskytli rovnaký kontrolný súčet SHA-256 súboru `scrubadub_predictions.jsonl`.
+
+```text
+fc903240bcb67d097c2ec37eee5454b052b1a0b6cda7a1df19c86d1bc3500d9d
+```
+
+## Predbežné porovnanie Presidio a scrubadub
+
+Hodnoty pre Presidio vychádzajú z počtov TP, FP a FN zaznamenaných pri predchádzajúcom behu vo Windows. Výsledky scrubadub pochádzajú z kontrolného behu v prostredí Linux. Príkaz nižšie prepočíta obe sady metrík priamo zo súborov s predikciami.
+
+Pri porovnaní sme použili dve priamo porovnateľné kategórie s celkovo 576 referenčnými výskytmi (9,27 % zo 6 211). Označenia `email` a `phone` sme priradili ku kategóriám `EMAIL` a `PHONE_NUMBER`. Pri Presidio zodpovedajú týmto kategóriám `EMAIL_ADDRESS` alebo `EMAIL` a `PHONE_NUMBER`. Ostatné kategórie vyhodnotíme podľa rozsahu podpory po zapojení GLiNER.
+
+```powershell
+.\.venv-scrubadub\Scripts\python.exe scripts\evaluate_common.py
+```
+
+Skript využíva funkcie zo súboru `scripts/evaluate_presidio.py`. Overí kontrolné súčty a identifikátory záznamov a počíta presné zhody kategórie aj oboch hraníc v tom istom zázname. Pri nulovom menovateli priradí metrike nulu. Kategórie bez anotácií aj bez predikcií vynechá. Parameter `--tool scrubadub` alebo `--tool presidio` umožňuje samostatný výpočet pre jeden nástroj.
+
+| Nástroj | Kategória | TP | FP | FN | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Presidio | EMAIL | 326 | 21 | 6 | 93,95 % | 98,19 % | 96,02 % |
+| scrubadub | EMAIL | 307 | 29 | 25 | 91,37 % | 92,47 % | 91,92 % |
+| Presidio | PHONE_NUMBER | 76 | 348 | 168 | 17,92 % | 31,15 % | 22,75 % |
+| scrubadub | PHONE_NUMBER | 24 | 106 | 220 | 18,46 % | 9,84 % | 12,83 % |
+| **Presidio** | **Micro (2)** | **402** | **369** | **174** | **52,14 %** | **69,79 %** | **59,69 %** |
+| **scrubadub** | **Micro (2)** | **331** | **135** | **245** | **71,03 %** | **57,47 %** | **63,53 %** |
+
+Presidio dosiahlo vyššie F1 v každej kategórii samostatne. Pri výpočte micro-F1 zo súčtov TP, FP a FN dosiahol vyššiu hodnotu scrubadub. V oboch kategóriách spolu mal o 234 menej falošne pozitívnych predikcií, ale aj o 71 menej presných zhôd. Najväčší rozdiel nastal pri telefónnych číslach, pri ktorých Presidio vytvorilo 348 falošne pozitívnych predikcií a scrubadub 106. Pri posudzovaní rizika ponechania citlivých údajov v texte je preto dôležité uviesť aj recall a počet vynechaných výskytov pre každú kategóriu.
